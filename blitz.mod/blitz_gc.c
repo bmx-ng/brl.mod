@@ -35,7 +35,7 @@ static void gc_finalizer( void *mem,void *pool ){
 	((BBGCPool*)pool)->free( (BBGCMem*)mem );
 }
 
-static void gc_warn_proc( char *msg,GC_word arg ){
+static void gc_warn_proc( const char *msg,GC_word arg ){
 	/*printf(msg,arg);fflush(stdout);*/
 }
 

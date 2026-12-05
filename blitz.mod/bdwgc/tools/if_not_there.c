@@ -1,58 +1,42 @@
-/* Conditionally execute the command argv[2] based if the file argv[1]  */
-/* does not exist.  If the command is omitted (and the file does not    */
-/* exist) then just exit with a non-zero code.                          */
+/*
+ * A build-time utility used by `Makefile.direct` file.  Just exit with
+ * a nonzero code if the file specified by `argv[1]` does not exist.
+ */
 
-# include "private/gc_priv.h"
-# include <stdio.h>
-# include <stdlib.h>
-# include <unistd.h>
+#define NOT_GCBUILD
+#include "private/gc_priv.h"
+
 #ifdef __DJGPP__
-#include <dirent.h>
-#endif /* __DJGPP__ */
-
-#ifdef __cplusplus
-# define EXECV_ARGV_T char**
-#else
-# define EXECV_ARGV_T void* /* see the comment in if_mach.c */
+#  include <dirent.h>
 #endif
 
-int main(int argc, char **argv)
+int
+main(int argc, char **argv)
 {
-    FILE * f;
+  FILE *f;
 #ifdef __DJGPP__
-    DIR * d;
-#endif /* __DJGPP__ */
-    char *fname;
-
-    if (argc < 2 || argc > 3)
-        goto Usage;
-
-    fname = TRUSTED_STRING(argv[1]);
-    f = fopen(fname, "rb");
-    if (f != NULL) {
-        fclose(f);
-        return 0;
-    }
-    f = fopen(fname, "r");
-    if (f != NULL) {
-        fclose(f);
-        return 0;
-    }
-#ifdef __DJGPP__
-    if ((d = opendir(fname)) != 0) {
-            closedir(d);
-            return 0;
-    }
+  DIR *d;
 #endif
-    printf("^^^^Starting command^^^^\n");
-    fflush(stdout);
-    if (argc == 2)
-        return 2; /* the file does not exist but no command is given */
+  const char *fname;
 
-    execvp(TRUSTED_STRING(argv[2]), (EXECV_ARGV_T)(argv + 2));
-    exit(1);
-
-Usage:
-    fprintf(stderr, "Usage: %s file_name [command]\n", argv[0]);
+  if (argc != 2) {
+    fprintf(stderr, "Usage: %s <file_name>\n", argv[0]);
     return 1;
+  }
+
+  fname = TRUSTED_STRING(argv[1]);
+  f = fopen(fname, "rb");
+  if (f != NULL || (f = fopen(fname, "r")) != NULL) {
+    fclose(f);
+    return 0;
+  }
+#ifdef __DJGPP__
+  d = opendir(fname);
+  if (d != NULL) {
+    closedir(d);
+    return 0;
+  }
+#endif
+  /* The file is missing. */
+  return 2;
 }

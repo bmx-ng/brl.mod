@@ -27,6 +27,16 @@
 #define MISSING(name) \
   printf("Missing: %s\n", #name "")
 
+#undef INIT_BEFORE_FIRST_STORE
+#if (AO_GNUC_PREREQ(13, 0) || defined(AO_MEMORY_SANITIZER) || defined(LINT2) \
+     || (defined(__e2k__) && defined(AO_FAT_POINTER))) \
+    && defined(AO_PREFER_GENERALIZED)
+  /* Explicitly initialize variable (to any value) before generalized   */
+  /* AO_store call to avoid a false warning about use of uninitialized  */
+  /* variable in a compare-and-swap operation.                          */
+# define INIT_BEFORE_FIRST_STORE
+#endif
+
 #if defined(CPPCHECK)
   void list_atomic(void);
   void char_list_atomic(void);
@@ -35,12 +45,23 @@
   void double_list_atomic(void);
 #endif
 
+#undef LVAR_VOLATILE
+#if defined(LINT2) && !defined(CPPCHECK)
+  /* Workaround a warning that the argument of TA_assert() has a side   */
+  /* effect because the variable is volatile.                           */
+# define LVAR_VOLATILE /* empty */
+#else
+  /* Workaround a cppcheck warning that the expression passed to        */
+  /* TA_assert() is always true.                                        */
+# define LVAR_VOLATILE volatile
+#endif
+
 void test_atomic(void)
 {
-  AO_t x;
-  unsigned char b;
-  unsigned short s;
-  unsigned int zz;
+  LVAR_VOLATILE AO_t x;
+  LVAR_VOLATILE unsigned char b;
+  LVAR_VOLATILE unsigned short s;
+  LVAR_VOLATILE unsigned int zz;
 # if defined(AO_HAVE_test_and_set)
     AO_TS_t z = AO_TS_INITIALIZER;
 # endif
@@ -52,7 +73,8 @@ void test_atomic(void)
 # endif
 # if defined(AO_HAVE_compare_and_swap_double) \
      || defined(AO_HAVE_compare_double_and_swap_double) \
-     || defined(AO_HAVE_double_compare_and_swap)
+     || defined(AO_HAVE_double_compare_and_swap) \
+     || defined(AO_HAVE_double_fetch_compare_and_swap) && defined(CPPCHECK)
     static AO_double_t w; /* static to avoid misalignment */
     w.AO_val1 = 0;
     w.AO_val2 = 0;
@@ -72,9 +94,8 @@ void test_atomic(void)
     MISSING(AO_nop);
 # endif
 # if defined(AO_HAVE_store)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile AO_t *)&x = 0; /* initialize to avoid false warning */
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile AO_t *)&x = 0;
 #   endif
     AO_store(&x, 13);
     TA_assert(x == 13);
@@ -113,17 +134,17 @@ void test_atomic(void)
     TA_assert(AO_fetch_and_add1(&x) == 13);
 # else
     MISSING(AO_fetch_and_add1);
-    ++x;
+    /* Note: do not use compound assignment for a volatile variable. */
+    x = x + 1;
 # endif
 # if defined(AO_HAVE_fetch_and_sub1)
     TA_assert(AO_fetch_and_sub1(&x) == 14);
 # else
     MISSING(AO_fetch_and_sub1);
-    --x;
+    x = x - 1;
 # endif
 # if defined(AO_HAVE_short_store)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile short *)&s = 0;
 #   endif
     AO_short_store(&s, 13);
@@ -155,19 +176,18 @@ void test_atomic(void)
     TA_assert(AO_short_fetch_and_add1(&s) == 13);
 # else
     MISSING(AO_short_fetch_and_add1);
-    ++s;
+    s = s + 1;
 # endif
 # if defined(AO_HAVE_short_fetch_and_sub1)
     TA_assert(AO_short_fetch_and_sub1(&s) == 14);
 # else
     MISSING(AO_short_fetch_and_sub1);
-    --s;
+    s = s - 1;
 # endif
   TA_assert(*(volatile short *)&s == 13);
 # if defined(AO_HAVE_char_store)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile char *)&b = 0;
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile unsigned char *)&b = 0;
 #   endif
     AO_char_store(&b, 13);
 # else
@@ -197,18 +217,17 @@ void test_atomic(void)
     TA_assert(AO_char_fetch_and_add1(&b) == 13);
 # else
     MISSING(AO_char_fetch_and_add1);
-    ++b;
+    b = b + 1;
 # endif
 # if defined(AO_HAVE_char_fetch_and_sub1)
     TA_assert(AO_char_fetch_and_sub1(&b) == 14);
 # else
     MISSING(AO_char_fetch_and_sub1);
-    --b;
+    b = b - 1;
 # endif
-  TA_assert(*(volatile char *)&b == 13);
+  TA_assert(*(volatile unsigned char *)&b == 13);
 # if defined(AO_HAVE_int_store)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile int *)&zz = 0;
 #   endif
     AO_int_store(&zz, 13);
@@ -239,13 +258,13 @@ void test_atomic(void)
     TA_assert(AO_int_fetch_and_add1(&zz) == 13);
 # else
     MISSING(AO_int_fetch_and_add1);
-    ++zz;
+    zz = zz + 1;
 # endif
 # if defined(AO_HAVE_int_fetch_and_sub1)
     TA_assert(AO_int_fetch_and_sub1(&zz) == 14);
 # else
     MISSING(AO_int_fetch_and_sub1);
-    --zz;
+    zz = zz - 1;
 # endif
   TA_assert(*(volatile int *)&zz == 13);
 # if defined(AO_HAVE_compare_and_swap)
@@ -267,7 +286,7 @@ void test_atomic(void)
        || !defined(AO_HAVE_or_release_write) || !defined(AO_HAVE_or_write)
       MISSING(AO_or);
 #   endif
-    x |= 66;
+    x = x | 66;
 # endif
 # if defined(AO_HAVE_xor)
     AO_xor(&x, 181);
@@ -279,7 +298,7 @@ void test_atomic(void)
        || !defined(AO_HAVE_xor_release_write) || !defined(AO_HAVE_xor_write)
       MISSING(AO_xor);
 #   endif
-    x ^= 181;
+    x = x ^ 181;
 # endif
 # if defined(AO_HAVE_and)
     AO_and(&x, 57);
@@ -291,7 +310,7 @@ void test_atomic(void)
        || !defined(AO_HAVE_and_release_write) || !defined(AO_HAVE_and_write)
       MISSING(AO_and);
 #   endif
-    x &= 57;
+    x = x & 57;
 # endif
 # if defined(AO_HAVE_fetch_compare_and_swap)
     TA_assert(AO_fetch_compare_and_swap(&x, 14, 117) == 25);
@@ -323,7 +342,7 @@ void test_atomic(void)
        || !defined(AO_HAVE_short_or_write)
       MISSING(AO_short_or);
 #   endif
-    s |= 66;
+    s = s | 66;
 # endif
 # if defined(AO_HAVE_short_xor)
     AO_short_xor(&s, 181);
@@ -338,7 +357,7 @@ void test_atomic(void)
        || !defined(AO_HAVE_short_xor_write)
       MISSING(AO_short_xor);
 #   endif
-    s ^= 181;
+    s = s ^ 181;
 # endif
 # if defined(AO_HAVE_short_and)
     AO_short_and(&s, 57);
@@ -353,7 +372,7 @@ void test_atomic(void)
        || !defined(AO_HAVE_short_and_write)
       MISSING(AO_short_and);
 #   endif
-    s &= 57;
+    s = s & 57;
 # endif
 # if defined(AO_HAVE_short_fetch_compare_and_swap)
     TA_assert(AO_short_fetch_compare_and_swap(&s, 14, 117) == 25);
@@ -371,7 +390,7 @@ void test_atomic(void)
     TA_assert(b == 42);
 # else
     MISSING(AO_char_compare_and_swap);
-    if (*(volatile char *)&b == 13) b = 42;
+    if (*(volatile unsigned char *)&b == 13) b = 42;
 # endif
 # if defined(AO_HAVE_char_or)
     AO_char_or(&b, 66);
@@ -385,7 +404,7 @@ void test_atomic(void)
        || !defined(AO_HAVE_char_or_write)
       MISSING(AO_char_or);
 #   endif
-    b |= 66;
+    b = b | 66;
 # endif
 # if defined(AO_HAVE_char_xor)
     AO_char_xor(&b, 181);
@@ -399,7 +418,7 @@ void test_atomic(void)
        || !defined(AO_HAVE_char_xor_write)
       MISSING(AO_char_xor);
 #   endif
-    b ^= 181;
+    b = b ^ 181;
 # endif
 # if defined(AO_HAVE_char_and)
     AO_char_and(&b, 57);
@@ -413,7 +432,7 @@ void test_atomic(void)
        || !defined(AO_HAVE_char_and_write)
       MISSING(AO_char_and);
 #   endif
-    b &= 57;
+    b = b & 57;
 # endif
 # if defined(AO_HAVE_char_fetch_compare_and_swap)
     TA_assert(AO_char_fetch_compare_and_swap(&b, 14, 117) == 25);
@@ -445,7 +464,7 @@ void test_atomic(void)
        || !defined(AO_HAVE_int_or_write)
       MISSING(AO_int_or);
 #   endif
-    zz |= 66;
+    zz = zz | 66;
 # endif
 # if defined(AO_HAVE_int_xor)
     AO_int_xor(&zz, 181);
@@ -459,7 +478,7 @@ void test_atomic(void)
        || !defined(AO_HAVE_int_xor_write)
       MISSING(AO_int_xor);
 #   endif
-    zz ^= 181;
+    zz = zz ^ 181;
 # endif
 # if defined(AO_HAVE_int_and)
     AO_int_and(&zz, 57);
@@ -473,7 +492,7 @@ void test_atomic(void)
        || !defined(AO_HAVE_int_and_write)
       MISSING(AO_int_and);
 #   endif
-    zz &= 57;
+    zz = zz & 57;
 # endif
 # if defined(AO_HAVE_int_fetch_compare_and_swap)
     TA_assert(AO_int_fetch_compare_and_swap(&zz, 14, 117) == 25);
@@ -593,6 +612,9 @@ void test_atomic(void)
 # else
     MISSING(AO_double_compare_and_swap);
 # endif
+# if defined(AO_HAVE_double_fetch_compare_and_swap) && defined(CPPCHECK)
+    (void)AO_double_fetch_compare_and_swap(&w, w, w);
+# endif
 }
 /*
  * Copyright (c) 2003 by Hewlett-Packard Company.  All rights reserved.
@@ -623,6 +645,16 @@ void test_atomic(void)
 #define MISSING(name) \
   printf("Missing: %s\n", #name "_release")
 
+#undef INIT_BEFORE_FIRST_STORE
+#if (AO_GNUC_PREREQ(13, 0) || defined(AO_MEMORY_SANITIZER) || defined(LINT2) \
+     || (defined(__e2k__) && defined(AO_FAT_POINTER))) \
+    && defined(AO_PREFER_GENERALIZED)
+  /* Explicitly initialize variable (to any value) before generalized   */
+  /* AO_store call to avoid a false warning about use of uninitialized  */
+  /* variable in a compare-and-swap operation.                          */
+# define INIT_BEFORE_FIRST_STORE
+#endif
+
 #if defined(CPPCHECK)
   void list_atomic_release(void);
   void char_list_atomic_release(void);
@@ -631,12 +663,23 @@ void test_atomic(void)
   void double_list_atomic_release(void);
 #endif
 
+#undef LVAR_VOLATILE
+#if defined(LINT2) && !defined(CPPCHECK)
+  /* Workaround a warning that the argument of TA_assert() has a side   */
+  /* effect because the variable is volatile.                           */
+# define LVAR_VOLATILE /* empty */
+#else
+  /* Workaround a cppcheck warning that the expression passed to        */
+  /* TA_assert() is always true.                                        */
+# define LVAR_VOLATILE volatile
+#endif
+
 void test_atomic_release(void)
 {
-  AO_t x;
-  unsigned char b;
-  unsigned short s;
-  unsigned int zz;
+  LVAR_VOLATILE AO_t x;
+  LVAR_VOLATILE unsigned char b;
+  LVAR_VOLATILE unsigned short s;
+  LVAR_VOLATILE unsigned int zz;
 # if defined(AO_HAVE_test_and_set_release)
     AO_TS_t z = AO_TS_INITIALIZER;
 # endif
@@ -648,7 +691,8 @@ void test_atomic_release(void)
 # endif
 # if defined(AO_HAVE_compare_and_swap_double_release) \
      || defined(AO_HAVE_compare_double_and_swap_double_release) \
-     || defined(AO_HAVE_double_compare_and_swap_release)
+     || defined(AO_HAVE_double_compare_and_swap_release) \
+     || defined(AO_HAVE_double_fetch_compare_and_swap_release) && defined(CPPCHECK)
     static AO_double_t w; /* static to avoid misalignment */
     w.AO_val1 = 0;
     w.AO_val2 = 0;
@@ -668,9 +712,8 @@ void test_atomic_release(void)
     MISSING(AO_nop);
 # endif
 # if defined(AO_HAVE_store_release)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile AO_t *)&x = 0; /* initialize to avoid false warning */
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile AO_t *)&x = 0;
 #   endif
     AO_store_release(&x, 13);
     TA_assert(x == 13);
@@ -709,17 +752,17 @@ void test_atomic_release(void)
     TA_assert(AO_fetch_and_add1_release(&x) == 13);
 # else
     MISSING(AO_fetch_and_add1);
-    ++x;
+    /* Note: do not use compound assignment for a volatile variable. */
+    x = x + 1;
 # endif
 # if defined(AO_HAVE_fetch_and_sub1_release)
     TA_assert(AO_fetch_and_sub1_release(&x) == 14);
 # else
     MISSING(AO_fetch_and_sub1);
-    --x;
+    x = x - 1;
 # endif
 # if defined(AO_HAVE_short_store_release)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile short *)&s = 0;
 #   endif
     AO_short_store_release(&s, 13);
@@ -733,7 +776,7 @@ void test_atomic_release(void)
     s = 13;
 # endif
 # if defined(AO_HAVE_short_load_release)
-    TA_assert(AO_short_load(&s) == 13);
+    TA_assert(AO_short_load_release(&s) == 13);
 # elif !defined(AO_HAVE_short_load) || !defined(AO_HAVE_short_load_acquire) \
        || !defined(AO_HAVE_short_load_acquire_read) \
        || !defined(AO_HAVE_short_load_dd_acquire_read) \
@@ -751,19 +794,18 @@ void test_atomic_release(void)
     TA_assert(AO_short_fetch_and_add1_release(&s) == 13);
 # else
     MISSING(AO_short_fetch_and_add1);
-    ++s;
+    s = s + 1;
 # endif
 # if defined(AO_HAVE_short_fetch_and_sub1_release)
     TA_assert(AO_short_fetch_and_sub1_release(&s) == 14);
 # else
     MISSING(AO_short_fetch_and_sub1);
-    --s;
+    s = s - 1;
 # endif
   TA_assert(*(volatile short *)&s == 13);
 # if defined(AO_HAVE_char_store_release)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile char *)&b = 0;
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile unsigned char *)&b = 0;
 #   endif
     AO_char_store_release(&b, 13);
 # else
@@ -776,7 +818,7 @@ void test_atomic_release(void)
     b = 13;
 # endif
 # if defined(AO_HAVE_char_load_release)
-    TA_assert(AO_char_load(&b) == 13);
+    TA_assert(AO_char_load_release(&b) == 13);
 # elif !defined(AO_HAVE_char_load) || !defined(AO_HAVE_char_load_acquire) \
        || !defined(AO_HAVE_char_load_acquire_read) \
        || !defined(AO_HAVE_char_load_dd_acquire_read) \
@@ -793,18 +835,17 @@ void test_atomic_release(void)
     TA_assert(AO_char_fetch_and_add1_release(&b) == 13);
 # else
     MISSING(AO_char_fetch_and_add1);
-    ++b;
+    b = b + 1;
 # endif
 # if defined(AO_HAVE_char_fetch_and_sub1_release)
     TA_assert(AO_char_fetch_and_sub1_release(&b) == 14);
 # else
     MISSING(AO_char_fetch_and_sub1);
-    --b;
+    b = b - 1;
 # endif
-  TA_assert(*(volatile char *)&b == 13);
+  TA_assert(*(volatile unsigned char *)&b == 13);
 # if defined(AO_HAVE_int_store_release)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile int *)&zz = 0;
 #   endif
     AO_int_store_release(&zz, 13);
@@ -818,7 +859,7 @@ void test_atomic_release(void)
     zz = 13;
 # endif
 # if defined(AO_HAVE_int_load_release)
-    TA_assert(AO_int_load(&zz) == 13);
+    TA_assert(AO_int_load_release(&zz) == 13);
 # elif !defined(AO_HAVE_int_load) || !defined(AO_HAVE_int_load_acquire) \
        || !defined(AO_HAVE_int_load_acquire_read) \
        || !defined(AO_HAVE_int_load_dd_acquire_read) \
@@ -835,13 +876,13 @@ void test_atomic_release(void)
     TA_assert(AO_int_fetch_and_add1_release(&zz) == 13);
 # else
     MISSING(AO_int_fetch_and_add1);
-    ++zz;
+    zz = zz + 1;
 # endif
 # if defined(AO_HAVE_int_fetch_and_sub1_release)
     TA_assert(AO_int_fetch_and_sub1_release(&zz) == 14);
 # else
     MISSING(AO_int_fetch_and_sub1);
-    --zz;
+    zz = zz - 1;
 # endif
   TA_assert(*(volatile int *)&zz == 13);
 # if defined(AO_HAVE_compare_and_swap_release)
@@ -863,7 +904,7 @@ void test_atomic_release(void)
        || !defined(AO_HAVE_or_release_write) || !defined(AO_HAVE_or_write)
       MISSING(AO_or);
 #   endif
-    x |= 66;
+    x = x | 66;
 # endif
 # if defined(AO_HAVE_xor_release)
     AO_xor_release(&x, 181);
@@ -875,7 +916,7 @@ void test_atomic_release(void)
        || !defined(AO_HAVE_xor_release_write) || !defined(AO_HAVE_xor_write)
       MISSING(AO_xor);
 #   endif
-    x ^= 181;
+    x = x ^ 181;
 # endif
 # if defined(AO_HAVE_and_release)
     AO_and_release(&x, 57);
@@ -887,7 +928,7 @@ void test_atomic_release(void)
        || !defined(AO_HAVE_and_release_write) || !defined(AO_HAVE_and_write)
       MISSING(AO_and);
 #   endif
-    x &= 57;
+    x = x & 57;
 # endif
 # if defined(AO_HAVE_fetch_compare_and_swap_release)
     TA_assert(AO_fetch_compare_and_swap_release(&x, 14, 117) == 25);
@@ -919,7 +960,7 @@ void test_atomic_release(void)
        || !defined(AO_HAVE_short_or_write)
       MISSING(AO_short_or);
 #   endif
-    s |= 66;
+    s = s | 66;
 # endif
 # if defined(AO_HAVE_short_xor_release)
     AO_short_xor_release(&s, 181);
@@ -934,7 +975,7 @@ void test_atomic_release(void)
        || !defined(AO_HAVE_short_xor_write)
       MISSING(AO_short_xor);
 #   endif
-    s ^= 181;
+    s = s ^ 181;
 # endif
 # if defined(AO_HAVE_short_and_release)
     AO_short_and_release(&s, 57);
@@ -949,7 +990,7 @@ void test_atomic_release(void)
        || !defined(AO_HAVE_short_and_write)
       MISSING(AO_short_and);
 #   endif
-    s &= 57;
+    s = s & 57;
 # endif
 # if defined(AO_HAVE_short_fetch_compare_and_swap_release)
     TA_assert(AO_short_fetch_compare_and_swap_release(&s, 14, 117) == 25);
@@ -967,7 +1008,7 @@ void test_atomic_release(void)
     TA_assert(b == 42);
 # else
     MISSING(AO_char_compare_and_swap);
-    if (*(volatile char *)&b == 13) b = 42;
+    if (*(volatile unsigned char *)&b == 13) b = 42;
 # endif
 # if defined(AO_HAVE_char_or_release)
     AO_char_or_release(&b, 66);
@@ -981,7 +1022,7 @@ void test_atomic_release(void)
        || !defined(AO_HAVE_char_or_write)
       MISSING(AO_char_or);
 #   endif
-    b |= 66;
+    b = b | 66;
 # endif
 # if defined(AO_HAVE_char_xor_release)
     AO_char_xor_release(&b, 181);
@@ -995,7 +1036,7 @@ void test_atomic_release(void)
        || !defined(AO_HAVE_char_xor_write)
       MISSING(AO_char_xor);
 #   endif
-    b ^= 181;
+    b = b ^ 181;
 # endif
 # if defined(AO_HAVE_char_and_release)
     AO_char_and_release(&b, 57);
@@ -1009,7 +1050,7 @@ void test_atomic_release(void)
        || !defined(AO_HAVE_char_and_write)
       MISSING(AO_char_and);
 #   endif
-    b &= 57;
+    b = b & 57;
 # endif
 # if defined(AO_HAVE_char_fetch_compare_and_swap_release)
     TA_assert(AO_char_fetch_compare_and_swap_release(&b, 14, 117) == 25);
@@ -1041,7 +1082,7 @@ void test_atomic_release(void)
        || !defined(AO_HAVE_int_or_write)
       MISSING(AO_int_or);
 #   endif
-    zz |= 66;
+    zz = zz | 66;
 # endif
 # if defined(AO_HAVE_int_xor_release)
     AO_int_xor_release(&zz, 181);
@@ -1055,7 +1096,7 @@ void test_atomic_release(void)
        || !defined(AO_HAVE_int_xor_write)
       MISSING(AO_int_xor);
 #   endif
-    zz ^= 181;
+    zz = zz ^ 181;
 # endif
 # if defined(AO_HAVE_int_and_release)
     AO_int_and_release(&zz, 57);
@@ -1069,7 +1110,7 @@ void test_atomic_release(void)
        || !defined(AO_HAVE_int_and_write)
       MISSING(AO_int_and);
 #   endif
-    zz &= 57;
+    zz = zz & 57;
 # endif
 # if defined(AO_HAVE_int_fetch_compare_and_swap_release)
     TA_assert(AO_int_fetch_compare_and_swap_release(&zz, 14, 117) == 25);
@@ -1189,6 +1230,9 @@ void test_atomic_release(void)
 # else
     MISSING(AO_double_compare_and_swap);
 # endif
+# if defined(AO_HAVE_double_fetch_compare_and_swap_release) && defined(CPPCHECK)
+    (void)AO_double_fetch_compare_and_swap_release(&w, w, w);
+# endif
 }
 /*
  * Copyright (c) 2003 by Hewlett-Packard Company.  All rights reserved.
@@ -1219,6 +1263,16 @@ void test_atomic_release(void)
 #define MISSING(name) \
   printf("Missing: %s\n", #name "_acquire")
 
+#undef INIT_BEFORE_FIRST_STORE
+#if (AO_GNUC_PREREQ(13, 0) || defined(AO_MEMORY_SANITIZER) || defined(LINT2) \
+     || (defined(__e2k__) && defined(AO_FAT_POINTER))) \
+    && defined(AO_PREFER_GENERALIZED)
+  /* Explicitly initialize variable (to any value) before generalized   */
+  /* AO_store call to avoid a false warning about use of uninitialized  */
+  /* variable in a compare-and-swap operation.                          */
+# define INIT_BEFORE_FIRST_STORE
+#endif
+
 #if defined(CPPCHECK)
   void list_atomic_acquire(void);
   void char_list_atomic_acquire(void);
@@ -1227,12 +1281,23 @@ void test_atomic_release(void)
   void double_list_atomic_acquire(void);
 #endif
 
+#undef LVAR_VOLATILE
+#if defined(LINT2) && !defined(CPPCHECK)
+  /* Workaround a warning that the argument of TA_assert() has a side   */
+  /* effect because the variable is volatile.                           */
+# define LVAR_VOLATILE /* empty */
+#else
+  /* Workaround a cppcheck warning that the expression passed to        */
+  /* TA_assert() is always true.                                        */
+# define LVAR_VOLATILE volatile
+#endif
+
 void test_atomic_acquire(void)
 {
-  AO_t x;
-  unsigned char b;
-  unsigned short s;
-  unsigned int zz;
+  LVAR_VOLATILE AO_t x;
+  LVAR_VOLATILE unsigned char b;
+  LVAR_VOLATILE unsigned short s;
+  LVAR_VOLATILE unsigned int zz;
 # if defined(AO_HAVE_test_and_set_acquire)
     AO_TS_t z = AO_TS_INITIALIZER;
 # endif
@@ -1244,7 +1309,8 @@ void test_atomic_acquire(void)
 # endif
 # if defined(AO_HAVE_compare_and_swap_double_acquire) \
      || defined(AO_HAVE_compare_double_and_swap_double_acquire) \
-     || defined(AO_HAVE_double_compare_and_swap_acquire)
+     || defined(AO_HAVE_double_compare_and_swap_acquire) \
+     || defined(AO_HAVE_double_fetch_compare_and_swap_acquire) && defined(CPPCHECK)
     static AO_double_t w; /* static to avoid misalignment */
     w.AO_val1 = 0;
     w.AO_val2 = 0;
@@ -1264,9 +1330,8 @@ void test_atomic_acquire(void)
     MISSING(AO_nop);
 # endif
 # if defined(AO_HAVE_store_acquire)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile AO_t *)&x = 0; /* initialize to avoid false warning */
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile AO_t *)&x = 0;
 #   endif
     AO_store_acquire(&x, 13);
     TA_assert(x == 13);
@@ -1305,17 +1370,17 @@ void test_atomic_acquire(void)
     TA_assert(AO_fetch_and_add1_acquire(&x) == 13);
 # else
     MISSING(AO_fetch_and_add1);
-    ++x;
+    /* Note: do not use compound assignment for a volatile variable. */
+    x = x + 1;
 # endif
 # if defined(AO_HAVE_fetch_and_sub1_acquire)
     TA_assert(AO_fetch_and_sub1_acquire(&x) == 14);
 # else
     MISSING(AO_fetch_and_sub1);
-    --x;
+    x = x - 1;
 # endif
 # if defined(AO_HAVE_short_store_acquire)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile short *)&s = 0;
 #   endif
     AO_short_store_acquire(&s, 13);
@@ -1329,7 +1394,7 @@ void test_atomic_acquire(void)
     s = 13;
 # endif
 # if defined(AO_HAVE_short_load_acquire)
-    TA_assert(AO_short_load(&s) == 13);
+    TA_assert(AO_short_load_acquire(&s) == 13);
 # elif !defined(AO_HAVE_short_load) || !defined(AO_HAVE_short_load_acquire) \
        || !defined(AO_HAVE_short_load_acquire_read) \
        || !defined(AO_HAVE_short_load_dd_acquire_read) \
@@ -1347,19 +1412,18 @@ void test_atomic_acquire(void)
     TA_assert(AO_short_fetch_and_add1_acquire(&s) == 13);
 # else
     MISSING(AO_short_fetch_and_add1);
-    ++s;
+    s = s + 1;
 # endif
 # if defined(AO_HAVE_short_fetch_and_sub1_acquire)
     TA_assert(AO_short_fetch_and_sub1_acquire(&s) == 14);
 # else
     MISSING(AO_short_fetch_and_sub1);
-    --s;
+    s = s - 1;
 # endif
   TA_assert(*(volatile short *)&s == 13);
 # if defined(AO_HAVE_char_store_acquire)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile char *)&b = 0;
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile unsigned char *)&b = 0;
 #   endif
     AO_char_store_acquire(&b, 13);
 # else
@@ -1372,7 +1436,7 @@ void test_atomic_acquire(void)
     b = 13;
 # endif
 # if defined(AO_HAVE_char_load_acquire)
-    TA_assert(AO_char_load(&b) == 13);
+    TA_assert(AO_char_load_acquire(&b) == 13);
 # elif !defined(AO_HAVE_char_load) || !defined(AO_HAVE_char_load_acquire) \
        || !defined(AO_HAVE_char_load_acquire_read) \
        || !defined(AO_HAVE_char_load_dd_acquire_read) \
@@ -1389,18 +1453,17 @@ void test_atomic_acquire(void)
     TA_assert(AO_char_fetch_and_add1_acquire(&b) == 13);
 # else
     MISSING(AO_char_fetch_and_add1);
-    ++b;
+    b = b + 1;
 # endif
 # if defined(AO_HAVE_char_fetch_and_sub1_acquire)
     TA_assert(AO_char_fetch_and_sub1_acquire(&b) == 14);
 # else
     MISSING(AO_char_fetch_and_sub1);
-    --b;
+    b = b - 1;
 # endif
-  TA_assert(*(volatile char *)&b == 13);
+  TA_assert(*(volatile unsigned char *)&b == 13);
 # if defined(AO_HAVE_int_store_acquire)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile int *)&zz = 0;
 #   endif
     AO_int_store_acquire(&zz, 13);
@@ -1414,7 +1477,7 @@ void test_atomic_acquire(void)
     zz = 13;
 # endif
 # if defined(AO_HAVE_int_load_acquire)
-    TA_assert(AO_int_load(&zz) == 13);
+    TA_assert(AO_int_load_acquire(&zz) == 13);
 # elif !defined(AO_HAVE_int_load) || !defined(AO_HAVE_int_load_acquire) \
        || !defined(AO_HAVE_int_load_acquire_read) \
        || !defined(AO_HAVE_int_load_dd_acquire_read) \
@@ -1431,13 +1494,13 @@ void test_atomic_acquire(void)
     TA_assert(AO_int_fetch_and_add1_acquire(&zz) == 13);
 # else
     MISSING(AO_int_fetch_and_add1);
-    ++zz;
+    zz = zz + 1;
 # endif
 # if defined(AO_HAVE_int_fetch_and_sub1_acquire)
     TA_assert(AO_int_fetch_and_sub1_acquire(&zz) == 14);
 # else
     MISSING(AO_int_fetch_and_sub1);
-    --zz;
+    zz = zz - 1;
 # endif
   TA_assert(*(volatile int *)&zz == 13);
 # if defined(AO_HAVE_compare_and_swap_acquire)
@@ -1459,7 +1522,7 @@ void test_atomic_acquire(void)
        || !defined(AO_HAVE_or_release_write) || !defined(AO_HAVE_or_write)
       MISSING(AO_or);
 #   endif
-    x |= 66;
+    x = x | 66;
 # endif
 # if defined(AO_HAVE_xor_acquire)
     AO_xor_acquire(&x, 181);
@@ -1471,7 +1534,7 @@ void test_atomic_acquire(void)
        || !defined(AO_HAVE_xor_release_write) || !defined(AO_HAVE_xor_write)
       MISSING(AO_xor);
 #   endif
-    x ^= 181;
+    x = x ^ 181;
 # endif
 # if defined(AO_HAVE_and_acquire)
     AO_and_acquire(&x, 57);
@@ -1483,7 +1546,7 @@ void test_atomic_acquire(void)
        || !defined(AO_HAVE_and_release_write) || !defined(AO_HAVE_and_write)
       MISSING(AO_and);
 #   endif
-    x &= 57;
+    x = x & 57;
 # endif
 # if defined(AO_HAVE_fetch_compare_and_swap_acquire)
     TA_assert(AO_fetch_compare_and_swap_acquire(&x, 14, 117) == 25);
@@ -1515,7 +1578,7 @@ void test_atomic_acquire(void)
        || !defined(AO_HAVE_short_or_write)
       MISSING(AO_short_or);
 #   endif
-    s |= 66;
+    s = s | 66;
 # endif
 # if defined(AO_HAVE_short_xor_acquire)
     AO_short_xor_acquire(&s, 181);
@@ -1530,7 +1593,7 @@ void test_atomic_acquire(void)
        || !defined(AO_HAVE_short_xor_write)
       MISSING(AO_short_xor);
 #   endif
-    s ^= 181;
+    s = s ^ 181;
 # endif
 # if defined(AO_HAVE_short_and_acquire)
     AO_short_and_acquire(&s, 57);
@@ -1545,7 +1608,7 @@ void test_atomic_acquire(void)
        || !defined(AO_HAVE_short_and_write)
       MISSING(AO_short_and);
 #   endif
-    s &= 57;
+    s = s & 57;
 # endif
 # if defined(AO_HAVE_short_fetch_compare_and_swap_acquire)
     TA_assert(AO_short_fetch_compare_and_swap_acquire(&s, 14, 117) == 25);
@@ -1563,7 +1626,7 @@ void test_atomic_acquire(void)
     TA_assert(b == 42);
 # else
     MISSING(AO_char_compare_and_swap);
-    if (*(volatile char *)&b == 13) b = 42;
+    if (*(volatile unsigned char *)&b == 13) b = 42;
 # endif
 # if defined(AO_HAVE_char_or_acquire)
     AO_char_or_acquire(&b, 66);
@@ -1577,7 +1640,7 @@ void test_atomic_acquire(void)
        || !defined(AO_HAVE_char_or_write)
       MISSING(AO_char_or);
 #   endif
-    b |= 66;
+    b = b | 66;
 # endif
 # if defined(AO_HAVE_char_xor_acquire)
     AO_char_xor_acquire(&b, 181);
@@ -1591,7 +1654,7 @@ void test_atomic_acquire(void)
        || !defined(AO_HAVE_char_xor_write)
       MISSING(AO_char_xor);
 #   endif
-    b ^= 181;
+    b = b ^ 181;
 # endif
 # if defined(AO_HAVE_char_and_acquire)
     AO_char_and_acquire(&b, 57);
@@ -1605,7 +1668,7 @@ void test_atomic_acquire(void)
        || !defined(AO_HAVE_char_and_write)
       MISSING(AO_char_and);
 #   endif
-    b &= 57;
+    b = b & 57;
 # endif
 # if defined(AO_HAVE_char_fetch_compare_and_swap_acquire)
     TA_assert(AO_char_fetch_compare_and_swap_acquire(&b, 14, 117) == 25);
@@ -1637,7 +1700,7 @@ void test_atomic_acquire(void)
        || !defined(AO_HAVE_int_or_write)
       MISSING(AO_int_or);
 #   endif
-    zz |= 66;
+    zz = zz | 66;
 # endif
 # if defined(AO_HAVE_int_xor_acquire)
     AO_int_xor_acquire(&zz, 181);
@@ -1651,7 +1714,7 @@ void test_atomic_acquire(void)
        || !defined(AO_HAVE_int_xor_write)
       MISSING(AO_int_xor);
 #   endif
-    zz ^= 181;
+    zz = zz ^ 181;
 # endif
 # if defined(AO_HAVE_int_and_acquire)
     AO_int_and_acquire(&zz, 57);
@@ -1665,7 +1728,7 @@ void test_atomic_acquire(void)
        || !defined(AO_HAVE_int_and_write)
       MISSING(AO_int_and);
 #   endif
-    zz &= 57;
+    zz = zz & 57;
 # endif
 # if defined(AO_HAVE_int_fetch_compare_and_swap_acquire)
     TA_assert(AO_int_fetch_compare_and_swap_acquire(&zz, 14, 117) == 25);
@@ -1785,6 +1848,9 @@ void test_atomic_acquire(void)
 # else
     MISSING(AO_double_compare_and_swap);
 # endif
+# if defined(AO_HAVE_double_fetch_compare_and_swap_acquire) && defined(CPPCHECK)
+    (void)AO_double_fetch_compare_and_swap_acquire(&w, w, w);
+# endif
 }
 /*
  * Copyright (c) 2003 by Hewlett-Packard Company.  All rights reserved.
@@ -1815,6 +1881,16 @@ void test_atomic_acquire(void)
 #define MISSING(name) \
   printf("Missing: %s\n", #name "_read")
 
+#undef INIT_BEFORE_FIRST_STORE
+#if (AO_GNUC_PREREQ(13, 0) || defined(AO_MEMORY_SANITIZER) || defined(LINT2) \
+     || (defined(__e2k__) && defined(AO_FAT_POINTER))) \
+    && defined(AO_PREFER_GENERALIZED)
+  /* Explicitly initialize variable (to any value) before generalized   */
+  /* AO_store call to avoid a false warning about use of uninitialized  */
+  /* variable in a compare-and-swap operation.                          */
+# define INIT_BEFORE_FIRST_STORE
+#endif
+
 #if defined(CPPCHECK)
   void list_atomic_read(void);
   void char_list_atomic_read(void);
@@ -1823,12 +1899,23 @@ void test_atomic_acquire(void)
   void double_list_atomic_read(void);
 #endif
 
+#undef LVAR_VOLATILE
+#if defined(LINT2) && !defined(CPPCHECK)
+  /* Workaround a warning that the argument of TA_assert() has a side   */
+  /* effect because the variable is volatile.                           */
+# define LVAR_VOLATILE /* empty */
+#else
+  /* Workaround a cppcheck warning that the expression passed to        */
+  /* TA_assert() is always true.                                        */
+# define LVAR_VOLATILE volatile
+#endif
+
 void test_atomic_read(void)
 {
-  AO_t x;
-  unsigned char b;
-  unsigned short s;
-  unsigned int zz;
+  LVAR_VOLATILE AO_t x;
+  LVAR_VOLATILE unsigned char b;
+  LVAR_VOLATILE unsigned short s;
+  LVAR_VOLATILE unsigned int zz;
 # if defined(AO_HAVE_test_and_set_read)
     AO_TS_t z = AO_TS_INITIALIZER;
 # endif
@@ -1840,7 +1927,8 @@ void test_atomic_read(void)
 # endif
 # if defined(AO_HAVE_compare_and_swap_double_read) \
      || defined(AO_HAVE_compare_double_and_swap_double_read) \
-     || defined(AO_HAVE_double_compare_and_swap_read)
+     || defined(AO_HAVE_double_compare_and_swap_read) \
+     || defined(AO_HAVE_double_fetch_compare_and_swap_read) && defined(CPPCHECK)
     static AO_double_t w; /* static to avoid misalignment */
     w.AO_val1 = 0;
     w.AO_val2 = 0;
@@ -1860,9 +1948,8 @@ void test_atomic_read(void)
     MISSING(AO_nop);
 # endif
 # if defined(AO_HAVE_store_read)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile AO_t *)&x = 0; /* initialize to avoid false warning */
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile AO_t *)&x = 0;
 #   endif
     AO_store_read(&x, 13);
     TA_assert(x == 13);
@@ -1901,17 +1988,17 @@ void test_atomic_read(void)
     TA_assert(AO_fetch_and_add1_read(&x) == 13);
 # else
     MISSING(AO_fetch_and_add1);
-    ++x;
+    /* Note: do not use compound assignment for a volatile variable. */
+    x = x + 1;
 # endif
 # if defined(AO_HAVE_fetch_and_sub1_read)
     TA_assert(AO_fetch_and_sub1_read(&x) == 14);
 # else
     MISSING(AO_fetch_and_sub1);
-    --x;
+    x = x - 1;
 # endif
 # if defined(AO_HAVE_short_store_read)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile short *)&s = 0;
 #   endif
     AO_short_store_read(&s, 13);
@@ -1925,7 +2012,7 @@ void test_atomic_read(void)
     s = 13;
 # endif
 # if defined(AO_HAVE_short_load_read)
-    TA_assert(AO_short_load(&s) == 13);
+    TA_assert(AO_short_load_read(&s) == 13);
 # elif !defined(AO_HAVE_short_load) || !defined(AO_HAVE_short_load_acquire) \
        || !defined(AO_HAVE_short_load_acquire_read) \
        || !defined(AO_HAVE_short_load_dd_acquire_read) \
@@ -1943,19 +2030,18 @@ void test_atomic_read(void)
     TA_assert(AO_short_fetch_and_add1_read(&s) == 13);
 # else
     MISSING(AO_short_fetch_and_add1);
-    ++s;
+    s = s + 1;
 # endif
 # if defined(AO_HAVE_short_fetch_and_sub1_read)
     TA_assert(AO_short_fetch_and_sub1_read(&s) == 14);
 # else
     MISSING(AO_short_fetch_and_sub1);
-    --s;
+    s = s - 1;
 # endif
   TA_assert(*(volatile short *)&s == 13);
 # if defined(AO_HAVE_char_store_read)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile char *)&b = 0;
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile unsigned char *)&b = 0;
 #   endif
     AO_char_store_read(&b, 13);
 # else
@@ -1968,7 +2054,7 @@ void test_atomic_read(void)
     b = 13;
 # endif
 # if defined(AO_HAVE_char_load_read)
-    TA_assert(AO_char_load(&b) == 13);
+    TA_assert(AO_char_load_read(&b) == 13);
 # elif !defined(AO_HAVE_char_load) || !defined(AO_HAVE_char_load_acquire) \
        || !defined(AO_HAVE_char_load_acquire_read) \
        || !defined(AO_HAVE_char_load_dd_acquire_read) \
@@ -1985,18 +2071,17 @@ void test_atomic_read(void)
     TA_assert(AO_char_fetch_and_add1_read(&b) == 13);
 # else
     MISSING(AO_char_fetch_and_add1);
-    ++b;
+    b = b + 1;
 # endif
 # if defined(AO_HAVE_char_fetch_and_sub1_read)
     TA_assert(AO_char_fetch_and_sub1_read(&b) == 14);
 # else
     MISSING(AO_char_fetch_and_sub1);
-    --b;
+    b = b - 1;
 # endif
-  TA_assert(*(volatile char *)&b == 13);
+  TA_assert(*(volatile unsigned char *)&b == 13);
 # if defined(AO_HAVE_int_store_read)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile int *)&zz = 0;
 #   endif
     AO_int_store_read(&zz, 13);
@@ -2010,7 +2095,7 @@ void test_atomic_read(void)
     zz = 13;
 # endif
 # if defined(AO_HAVE_int_load_read)
-    TA_assert(AO_int_load(&zz) == 13);
+    TA_assert(AO_int_load_read(&zz) == 13);
 # elif !defined(AO_HAVE_int_load) || !defined(AO_HAVE_int_load_acquire) \
        || !defined(AO_HAVE_int_load_acquire_read) \
        || !defined(AO_HAVE_int_load_dd_acquire_read) \
@@ -2027,13 +2112,13 @@ void test_atomic_read(void)
     TA_assert(AO_int_fetch_and_add1_read(&zz) == 13);
 # else
     MISSING(AO_int_fetch_and_add1);
-    ++zz;
+    zz = zz + 1;
 # endif
 # if defined(AO_HAVE_int_fetch_and_sub1_read)
     TA_assert(AO_int_fetch_and_sub1_read(&zz) == 14);
 # else
     MISSING(AO_int_fetch_and_sub1);
-    --zz;
+    zz = zz - 1;
 # endif
   TA_assert(*(volatile int *)&zz == 13);
 # if defined(AO_HAVE_compare_and_swap_read)
@@ -2055,7 +2140,7 @@ void test_atomic_read(void)
        || !defined(AO_HAVE_or_release_write) || !defined(AO_HAVE_or_write)
       MISSING(AO_or);
 #   endif
-    x |= 66;
+    x = x | 66;
 # endif
 # if defined(AO_HAVE_xor_read)
     AO_xor_read(&x, 181);
@@ -2067,7 +2152,7 @@ void test_atomic_read(void)
        || !defined(AO_HAVE_xor_release_write) || !defined(AO_HAVE_xor_write)
       MISSING(AO_xor);
 #   endif
-    x ^= 181;
+    x = x ^ 181;
 # endif
 # if defined(AO_HAVE_and_read)
     AO_and_read(&x, 57);
@@ -2079,7 +2164,7 @@ void test_atomic_read(void)
        || !defined(AO_HAVE_and_release_write) || !defined(AO_HAVE_and_write)
       MISSING(AO_and);
 #   endif
-    x &= 57;
+    x = x & 57;
 # endif
 # if defined(AO_HAVE_fetch_compare_and_swap_read)
     TA_assert(AO_fetch_compare_and_swap_read(&x, 14, 117) == 25);
@@ -2111,7 +2196,7 @@ void test_atomic_read(void)
        || !defined(AO_HAVE_short_or_write)
       MISSING(AO_short_or);
 #   endif
-    s |= 66;
+    s = s | 66;
 # endif
 # if defined(AO_HAVE_short_xor_read)
     AO_short_xor_read(&s, 181);
@@ -2126,7 +2211,7 @@ void test_atomic_read(void)
        || !defined(AO_HAVE_short_xor_write)
       MISSING(AO_short_xor);
 #   endif
-    s ^= 181;
+    s = s ^ 181;
 # endif
 # if defined(AO_HAVE_short_and_read)
     AO_short_and_read(&s, 57);
@@ -2141,7 +2226,7 @@ void test_atomic_read(void)
        || !defined(AO_HAVE_short_and_write)
       MISSING(AO_short_and);
 #   endif
-    s &= 57;
+    s = s & 57;
 # endif
 # if defined(AO_HAVE_short_fetch_compare_and_swap_read)
     TA_assert(AO_short_fetch_compare_and_swap_read(&s, 14, 117) == 25);
@@ -2159,7 +2244,7 @@ void test_atomic_read(void)
     TA_assert(b == 42);
 # else
     MISSING(AO_char_compare_and_swap);
-    if (*(volatile char *)&b == 13) b = 42;
+    if (*(volatile unsigned char *)&b == 13) b = 42;
 # endif
 # if defined(AO_HAVE_char_or_read)
     AO_char_or_read(&b, 66);
@@ -2173,7 +2258,7 @@ void test_atomic_read(void)
        || !defined(AO_HAVE_char_or_write)
       MISSING(AO_char_or);
 #   endif
-    b |= 66;
+    b = b | 66;
 # endif
 # if defined(AO_HAVE_char_xor_read)
     AO_char_xor_read(&b, 181);
@@ -2187,7 +2272,7 @@ void test_atomic_read(void)
        || !defined(AO_HAVE_char_xor_write)
       MISSING(AO_char_xor);
 #   endif
-    b ^= 181;
+    b = b ^ 181;
 # endif
 # if defined(AO_HAVE_char_and_read)
     AO_char_and_read(&b, 57);
@@ -2201,7 +2286,7 @@ void test_atomic_read(void)
        || !defined(AO_HAVE_char_and_write)
       MISSING(AO_char_and);
 #   endif
-    b &= 57;
+    b = b & 57;
 # endif
 # if defined(AO_HAVE_char_fetch_compare_and_swap_read)
     TA_assert(AO_char_fetch_compare_and_swap_read(&b, 14, 117) == 25);
@@ -2233,7 +2318,7 @@ void test_atomic_read(void)
        || !defined(AO_HAVE_int_or_write)
       MISSING(AO_int_or);
 #   endif
-    zz |= 66;
+    zz = zz | 66;
 # endif
 # if defined(AO_HAVE_int_xor_read)
     AO_int_xor_read(&zz, 181);
@@ -2247,7 +2332,7 @@ void test_atomic_read(void)
        || !defined(AO_HAVE_int_xor_write)
       MISSING(AO_int_xor);
 #   endif
-    zz ^= 181;
+    zz = zz ^ 181;
 # endif
 # if defined(AO_HAVE_int_and_read)
     AO_int_and_read(&zz, 57);
@@ -2261,7 +2346,7 @@ void test_atomic_read(void)
        || !defined(AO_HAVE_int_and_write)
       MISSING(AO_int_and);
 #   endif
-    zz &= 57;
+    zz = zz & 57;
 # endif
 # if defined(AO_HAVE_int_fetch_compare_and_swap_read)
     TA_assert(AO_int_fetch_compare_and_swap_read(&zz, 14, 117) == 25);
@@ -2381,6 +2466,9 @@ void test_atomic_read(void)
 # else
     MISSING(AO_double_compare_and_swap);
 # endif
+# if defined(AO_HAVE_double_fetch_compare_and_swap_read) && defined(CPPCHECK)
+    (void)AO_double_fetch_compare_and_swap_read(&w, w, w);
+# endif
 }
 /*
  * Copyright (c) 2003 by Hewlett-Packard Company.  All rights reserved.
@@ -2411,6 +2499,16 @@ void test_atomic_read(void)
 #define MISSING(name) \
   printf("Missing: %s\n", #name "_write")
 
+#undef INIT_BEFORE_FIRST_STORE
+#if (AO_GNUC_PREREQ(13, 0) || defined(AO_MEMORY_SANITIZER) || defined(LINT2) \
+     || (defined(__e2k__) && defined(AO_FAT_POINTER))) \
+    && defined(AO_PREFER_GENERALIZED)
+  /* Explicitly initialize variable (to any value) before generalized   */
+  /* AO_store call to avoid a false warning about use of uninitialized  */
+  /* variable in a compare-and-swap operation.                          */
+# define INIT_BEFORE_FIRST_STORE
+#endif
+
 #if defined(CPPCHECK)
   void list_atomic_write(void);
   void char_list_atomic_write(void);
@@ -2419,12 +2517,23 @@ void test_atomic_read(void)
   void double_list_atomic_write(void);
 #endif
 
+#undef LVAR_VOLATILE
+#if defined(LINT2) && !defined(CPPCHECK)
+  /* Workaround a warning that the argument of TA_assert() has a side   */
+  /* effect because the variable is volatile.                           */
+# define LVAR_VOLATILE /* empty */
+#else
+  /* Workaround a cppcheck warning that the expression passed to        */
+  /* TA_assert() is always true.                                        */
+# define LVAR_VOLATILE volatile
+#endif
+
 void test_atomic_write(void)
 {
-  AO_t x;
-  unsigned char b;
-  unsigned short s;
-  unsigned int zz;
+  LVAR_VOLATILE AO_t x;
+  LVAR_VOLATILE unsigned char b;
+  LVAR_VOLATILE unsigned short s;
+  LVAR_VOLATILE unsigned int zz;
 # if defined(AO_HAVE_test_and_set_write)
     AO_TS_t z = AO_TS_INITIALIZER;
 # endif
@@ -2436,7 +2545,8 @@ void test_atomic_write(void)
 # endif
 # if defined(AO_HAVE_compare_and_swap_double_write) \
      || defined(AO_HAVE_compare_double_and_swap_double_write) \
-     || defined(AO_HAVE_double_compare_and_swap_write)
+     || defined(AO_HAVE_double_compare_and_swap_write) \
+     || defined(AO_HAVE_double_fetch_compare_and_swap_write) && defined(CPPCHECK)
     static AO_double_t w; /* static to avoid misalignment */
     w.AO_val1 = 0;
     w.AO_val2 = 0;
@@ -2456,9 +2566,8 @@ void test_atomic_write(void)
     MISSING(AO_nop);
 # endif
 # if defined(AO_HAVE_store_write)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile AO_t *)&x = 0; /* initialize to avoid false warning */
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile AO_t *)&x = 0;
 #   endif
     AO_store_write(&x, 13);
     TA_assert(x == 13);
@@ -2497,17 +2606,17 @@ void test_atomic_write(void)
     TA_assert(AO_fetch_and_add1_write(&x) == 13);
 # else
     MISSING(AO_fetch_and_add1);
-    ++x;
+    /* Note: do not use compound assignment for a volatile variable. */
+    x = x + 1;
 # endif
 # if defined(AO_HAVE_fetch_and_sub1_write)
     TA_assert(AO_fetch_and_sub1_write(&x) == 14);
 # else
     MISSING(AO_fetch_and_sub1);
-    --x;
+    x = x - 1;
 # endif
 # if defined(AO_HAVE_short_store_write)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile short *)&s = 0;
 #   endif
     AO_short_store_write(&s, 13);
@@ -2521,7 +2630,7 @@ void test_atomic_write(void)
     s = 13;
 # endif
 # if defined(AO_HAVE_short_load_write)
-    TA_assert(AO_short_load(&s) == 13);
+    TA_assert(AO_short_load_write(&s) == 13);
 # elif !defined(AO_HAVE_short_load) || !defined(AO_HAVE_short_load_acquire) \
        || !defined(AO_HAVE_short_load_acquire_read) \
        || !defined(AO_HAVE_short_load_dd_acquire_read) \
@@ -2539,19 +2648,18 @@ void test_atomic_write(void)
     TA_assert(AO_short_fetch_and_add1_write(&s) == 13);
 # else
     MISSING(AO_short_fetch_and_add1);
-    ++s;
+    s = s + 1;
 # endif
 # if defined(AO_HAVE_short_fetch_and_sub1_write)
     TA_assert(AO_short_fetch_and_sub1_write(&s) == 14);
 # else
     MISSING(AO_short_fetch_and_sub1);
-    --s;
+    s = s - 1;
 # endif
   TA_assert(*(volatile short *)&s == 13);
 # if defined(AO_HAVE_char_store_write)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile char *)&b = 0;
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile unsigned char *)&b = 0;
 #   endif
     AO_char_store_write(&b, 13);
 # else
@@ -2564,7 +2672,7 @@ void test_atomic_write(void)
     b = 13;
 # endif
 # if defined(AO_HAVE_char_load_write)
-    TA_assert(AO_char_load(&b) == 13);
+    TA_assert(AO_char_load_write(&b) == 13);
 # elif !defined(AO_HAVE_char_load) || !defined(AO_HAVE_char_load_acquire) \
        || !defined(AO_HAVE_char_load_acquire_read) \
        || !defined(AO_HAVE_char_load_dd_acquire_read) \
@@ -2581,18 +2689,17 @@ void test_atomic_write(void)
     TA_assert(AO_char_fetch_and_add1_write(&b) == 13);
 # else
     MISSING(AO_char_fetch_and_add1);
-    ++b;
+    b = b + 1;
 # endif
 # if defined(AO_HAVE_char_fetch_and_sub1_write)
     TA_assert(AO_char_fetch_and_sub1_write(&b) == 14);
 # else
     MISSING(AO_char_fetch_and_sub1);
-    --b;
+    b = b - 1;
 # endif
-  TA_assert(*(volatile char *)&b == 13);
+  TA_assert(*(volatile unsigned char *)&b == 13);
 # if defined(AO_HAVE_int_store_write)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile int *)&zz = 0;
 #   endif
     AO_int_store_write(&zz, 13);
@@ -2606,7 +2713,7 @@ void test_atomic_write(void)
     zz = 13;
 # endif
 # if defined(AO_HAVE_int_load_write)
-    TA_assert(AO_int_load(&zz) == 13);
+    TA_assert(AO_int_load_write(&zz) == 13);
 # elif !defined(AO_HAVE_int_load) || !defined(AO_HAVE_int_load_acquire) \
        || !defined(AO_HAVE_int_load_acquire_read) \
        || !defined(AO_HAVE_int_load_dd_acquire_read) \
@@ -2623,13 +2730,13 @@ void test_atomic_write(void)
     TA_assert(AO_int_fetch_and_add1_write(&zz) == 13);
 # else
     MISSING(AO_int_fetch_and_add1);
-    ++zz;
+    zz = zz + 1;
 # endif
 # if defined(AO_HAVE_int_fetch_and_sub1_write)
     TA_assert(AO_int_fetch_and_sub1_write(&zz) == 14);
 # else
     MISSING(AO_int_fetch_and_sub1);
-    --zz;
+    zz = zz - 1;
 # endif
   TA_assert(*(volatile int *)&zz == 13);
 # if defined(AO_HAVE_compare_and_swap_write)
@@ -2651,7 +2758,7 @@ void test_atomic_write(void)
        || !defined(AO_HAVE_or_release_write) || !defined(AO_HAVE_or_write)
       MISSING(AO_or);
 #   endif
-    x |= 66;
+    x = x | 66;
 # endif
 # if defined(AO_HAVE_xor_write)
     AO_xor_write(&x, 181);
@@ -2663,7 +2770,7 @@ void test_atomic_write(void)
        || !defined(AO_HAVE_xor_release_write) || !defined(AO_HAVE_xor_write)
       MISSING(AO_xor);
 #   endif
-    x ^= 181;
+    x = x ^ 181;
 # endif
 # if defined(AO_HAVE_and_write)
     AO_and_write(&x, 57);
@@ -2675,7 +2782,7 @@ void test_atomic_write(void)
        || !defined(AO_HAVE_and_release_write) || !defined(AO_HAVE_and_write)
       MISSING(AO_and);
 #   endif
-    x &= 57;
+    x = x & 57;
 # endif
 # if defined(AO_HAVE_fetch_compare_and_swap_write)
     TA_assert(AO_fetch_compare_and_swap_write(&x, 14, 117) == 25);
@@ -2707,7 +2814,7 @@ void test_atomic_write(void)
        || !defined(AO_HAVE_short_or_write)
       MISSING(AO_short_or);
 #   endif
-    s |= 66;
+    s = s | 66;
 # endif
 # if defined(AO_HAVE_short_xor_write)
     AO_short_xor_write(&s, 181);
@@ -2722,7 +2829,7 @@ void test_atomic_write(void)
        || !defined(AO_HAVE_short_xor_write)
       MISSING(AO_short_xor);
 #   endif
-    s ^= 181;
+    s = s ^ 181;
 # endif
 # if defined(AO_HAVE_short_and_write)
     AO_short_and_write(&s, 57);
@@ -2737,7 +2844,7 @@ void test_atomic_write(void)
        || !defined(AO_HAVE_short_and_write)
       MISSING(AO_short_and);
 #   endif
-    s &= 57;
+    s = s & 57;
 # endif
 # if defined(AO_HAVE_short_fetch_compare_and_swap_write)
     TA_assert(AO_short_fetch_compare_and_swap_write(&s, 14, 117) == 25);
@@ -2755,7 +2862,7 @@ void test_atomic_write(void)
     TA_assert(b == 42);
 # else
     MISSING(AO_char_compare_and_swap);
-    if (*(volatile char *)&b == 13) b = 42;
+    if (*(volatile unsigned char *)&b == 13) b = 42;
 # endif
 # if defined(AO_HAVE_char_or_write)
     AO_char_or_write(&b, 66);
@@ -2769,7 +2876,7 @@ void test_atomic_write(void)
        || !defined(AO_HAVE_char_or_write)
       MISSING(AO_char_or);
 #   endif
-    b |= 66;
+    b = b | 66;
 # endif
 # if defined(AO_HAVE_char_xor_write)
     AO_char_xor_write(&b, 181);
@@ -2783,7 +2890,7 @@ void test_atomic_write(void)
        || !defined(AO_HAVE_char_xor_write)
       MISSING(AO_char_xor);
 #   endif
-    b ^= 181;
+    b = b ^ 181;
 # endif
 # if defined(AO_HAVE_char_and_write)
     AO_char_and_write(&b, 57);
@@ -2797,7 +2904,7 @@ void test_atomic_write(void)
        || !defined(AO_HAVE_char_and_write)
       MISSING(AO_char_and);
 #   endif
-    b &= 57;
+    b = b & 57;
 # endif
 # if defined(AO_HAVE_char_fetch_compare_and_swap_write)
     TA_assert(AO_char_fetch_compare_and_swap_write(&b, 14, 117) == 25);
@@ -2829,7 +2936,7 @@ void test_atomic_write(void)
        || !defined(AO_HAVE_int_or_write)
       MISSING(AO_int_or);
 #   endif
-    zz |= 66;
+    zz = zz | 66;
 # endif
 # if defined(AO_HAVE_int_xor_write)
     AO_int_xor_write(&zz, 181);
@@ -2843,7 +2950,7 @@ void test_atomic_write(void)
        || !defined(AO_HAVE_int_xor_write)
       MISSING(AO_int_xor);
 #   endif
-    zz ^= 181;
+    zz = zz ^ 181;
 # endif
 # if defined(AO_HAVE_int_and_write)
     AO_int_and_write(&zz, 57);
@@ -2857,7 +2964,7 @@ void test_atomic_write(void)
        || !defined(AO_HAVE_int_and_write)
       MISSING(AO_int_and);
 #   endif
-    zz &= 57;
+    zz = zz & 57;
 # endif
 # if defined(AO_HAVE_int_fetch_compare_and_swap_write)
     TA_assert(AO_int_fetch_compare_and_swap_write(&zz, 14, 117) == 25);
@@ -2977,6 +3084,9 @@ void test_atomic_write(void)
 # else
     MISSING(AO_double_compare_and_swap);
 # endif
+# if defined(AO_HAVE_double_fetch_compare_and_swap_write) && defined(CPPCHECK)
+    (void)AO_double_fetch_compare_and_swap_write(&w, w, w);
+# endif
 }
 /*
  * Copyright (c) 2003 by Hewlett-Packard Company.  All rights reserved.
@@ -3007,6 +3117,16 @@ void test_atomic_write(void)
 #define MISSING(name) \
   printf("Missing: %s\n", #name "_full")
 
+#undef INIT_BEFORE_FIRST_STORE
+#if (AO_GNUC_PREREQ(13, 0) || defined(AO_MEMORY_SANITIZER) || defined(LINT2) \
+     || (defined(__e2k__) && defined(AO_FAT_POINTER))) \
+    && defined(AO_PREFER_GENERALIZED)
+  /* Explicitly initialize variable (to any value) before generalized   */
+  /* AO_store call to avoid a false warning about use of uninitialized  */
+  /* variable in a compare-and-swap operation.                          */
+# define INIT_BEFORE_FIRST_STORE
+#endif
+
 #if defined(CPPCHECK)
   void list_atomic_full(void);
   void char_list_atomic_full(void);
@@ -3015,12 +3135,23 @@ void test_atomic_write(void)
   void double_list_atomic_full(void);
 #endif
 
+#undef LVAR_VOLATILE
+#if defined(LINT2) && !defined(CPPCHECK)
+  /* Workaround a warning that the argument of TA_assert() has a side   */
+  /* effect because the variable is volatile.                           */
+# define LVAR_VOLATILE /* empty */
+#else
+  /* Workaround a cppcheck warning that the expression passed to        */
+  /* TA_assert() is always true.                                        */
+# define LVAR_VOLATILE volatile
+#endif
+
 void test_atomic_full(void)
 {
-  AO_t x;
-  unsigned char b;
-  unsigned short s;
-  unsigned int zz;
+  LVAR_VOLATILE AO_t x;
+  LVAR_VOLATILE unsigned char b;
+  LVAR_VOLATILE unsigned short s;
+  LVAR_VOLATILE unsigned int zz;
 # if defined(AO_HAVE_test_and_set_full)
     AO_TS_t z = AO_TS_INITIALIZER;
 # endif
@@ -3032,7 +3163,8 @@ void test_atomic_full(void)
 # endif
 # if defined(AO_HAVE_compare_and_swap_double_full) \
      || defined(AO_HAVE_compare_double_and_swap_double_full) \
-     || defined(AO_HAVE_double_compare_and_swap_full)
+     || defined(AO_HAVE_double_compare_and_swap_full) \
+     || defined(AO_HAVE_double_fetch_compare_and_swap_full) && defined(CPPCHECK)
     static AO_double_t w; /* static to avoid misalignment */
     w.AO_val1 = 0;
     w.AO_val2 = 0;
@@ -3052,9 +3184,8 @@ void test_atomic_full(void)
     MISSING(AO_nop);
 # endif
 # if defined(AO_HAVE_store_full)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile AO_t *)&x = 0; /* initialize to avoid false warning */
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile AO_t *)&x = 0;
 #   endif
     AO_store_full(&x, 13);
     TA_assert(x == 13);
@@ -3093,17 +3224,17 @@ void test_atomic_full(void)
     TA_assert(AO_fetch_and_add1_full(&x) == 13);
 # else
     MISSING(AO_fetch_and_add1);
-    ++x;
+    /* Note: do not use compound assignment for a volatile variable. */
+    x = x + 1;
 # endif
 # if defined(AO_HAVE_fetch_and_sub1_full)
     TA_assert(AO_fetch_and_sub1_full(&x) == 14);
 # else
     MISSING(AO_fetch_and_sub1);
-    --x;
+    x = x - 1;
 # endif
 # if defined(AO_HAVE_short_store_full)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile short *)&s = 0;
 #   endif
     AO_short_store_full(&s, 13);
@@ -3117,7 +3248,7 @@ void test_atomic_full(void)
     s = 13;
 # endif
 # if defined(AO_HAVE_short_load_full)
-    TA_assert(AO_short_load(&s) == 13);
+    TA_assert(AO_short_load_full(&s) == 13);
 # elif !defined(AO_HAVE_short_load) || !defined(AO_HAVE_short_load_acquire) \
        || !defined(AO_HAVE_short_load_acquire_read) \
        || !defined(AO_HAVE_short_load_dd_acquire_read) \
@@ -3135,19 +3266,18 @@ void test_atomic_full(void)
     TA_assert(AO_short_fetch_and_add1_full(&s) == 13);
 # else
     MISSING(AO_short_fetch_and_add1);
-    ++s;
+    s = s + 1;
 # endif
 # if defined(AO_HAVE_short_fetch_and_sub1_full)
     TA_assert(AO_short_fetch_and_sub1_full(&s) == 14);
 # else
     MISSING(AO_short_fetch_and_sub1);
-    --s;
+    s = s - 1;
 # endif
   TA_assert(*(volatile short *)&s == 13);
 # if defined(AO_HAVE_char_store_full)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile char *)&b = 0;
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile unsigned char *)&b = 0;
 #   endif
     AO_char_store_full(&b, 13);
 # else
@@ -3160,7 +3290,7 @@ void test_atomic_full(void)
     b = 13;
 # endif
 # if defined(AO_HAVE_char_load_full)
-    TA_assert(AO_char_load(&b) == 13);
+    TA_assert(AO_char_load_full(&b) == 13);
 # elif !defined(AO_HAVE_char_load) || !defined(AO_HAVE_char_load_acquire) \
        || !defined(AO_HAVE_char_load_acquire_read) \
        || !defined(AO_HAVE_char_load_dd_acquire_read) \
@@ -3177,18 +3307,17 @@ void test_atomic_full(void)
     TA_assert(AO_char_fetch_and_add1_full(&b) == 13);
 # else
     MISSING(AO_char_fetch_and_add1);
-    ++b;
+    b = b + 1;
 # endif
 # if defined(AO_HAVE_char_fetch_and_sub1_full)
     TA_assert(AO_char_fetch_and_sub1_full(&b) == 14);
 # else
     MISSING(AO_char_fetch_and_sub1);
-    --b;
+    b = b - 1;
 # endif
-  TA_assert(*(volatile char *)&b == 13);
+  TA_assert(*(volatile unsigned char *)&b == 13);
 # if defined(AO_HAVE_int_store_full)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile int *)&zz = 0;
 #   endif
     AO_int_store_full(&zz, 13);
@@ -3202,7 +3331,7 @@ void test_atomic_full(void)
     zz = 13;
 # endif
 # if defined(AO_HAVE_int_load_full)
-    TA_assert(AO_int_load(&zz) == 13);
+    TA_assert(AO_int_load_full(&zz) == 13);
 # elif !defined(AO_HAVE_int_load) || !defined(AO_HAVE_int_load_acquire) \
        || !defined(AO_HAVE_int_load_acquire_read) \
        || !defined(AO_HAVE_int_load_dd_acquire_read) \
@@ -3219,13 +3348,13 @@ void test_atomic_full(void)
     TA_assert(AO_int_fetch_and_add1_full(&zz) == 13);
 # else
     MISSING(AO_int_fetch_and_add1);
-    ++zz;
+    zz = zz + 1;
 # endif
 # if defined(AO_HAVE_int_fetch_and_sub1_full)
     TA_assert(AO_int_fetch_and_sub1_full(&zz) == 14);
 # else
     MISSING(AO_int_fetch_and_sub1);
-    --zz;
+    zz = zz - 1;
 # endif
   TA_assert(*(volatile int *)&zz == 13);
 # if defined(AO_HAVE_compare_and_swap_full)
@@ -3247,7 +3376,7 @@ void test_atomic_full(void)
        || !defined(AO_HAVE_or_release_write) || !defined(AO_HAVE_or_write)
       MISSING(AO_or);
 #   endif
-    x |= 66;
+    x = x | 66;
 # endif
 # if defined(AO_HAVE_xor_full)
     AO_xor_full(&x, 181);
@@ -3259,7 +3388,7 @@ void test_atomic_full(void)
        || !defined(AO_HAVE_xor_release_write) || !defined(AO_HAVE_xor_write)
       MISSING(AO_xor);
 #   endif
-    x ^= 181;
+    x = x ^ 181;
 # endif
 # if defined(AO_HAVE_and_full)
     AO_and_full(&x, 57);
@@ -3271,7 +3400,7 @@ void test_atomic_full(void)
        || !defined(AO_HAVE_and_release_write) || !defined(AO_HAVE_and_write)
       MISSING(AO_and);
 #   endif
-    x &= 57;
+    x = x & 57;
 # endif
 # if defined(AO_HAVE_fetch_compare_and_swap_full)
     TA_assert(AO_fetch_compare_and_swap_full(&x, 14, 117) == 25);
@@ -3303,7 +3432,7 @@ void test_atomic_full(void)
        || !defined(AO_HAVE_short_or_write)
       MISSING(AO_short_or);
 #   endif
-    s |= 66;
+    s = s | 66;
 # endif
 # if defined(AO_HAVE_short_xor_full)
     AO_short_xor_full(&s, 181);
@@ -3318,7 +3447,7 @@ void test_atomic_full(void)
        || !defined(AO_HAVE_short_xor_write)
       MISSING(AO_short_xor);
 #   endif
-    s ^= 181;
+    s = s ^ 181;
 # endif
 # if defined(AO_HAVE_short_and_full)
     AO_short_and_full(&s, 57);
@@ -3333,7 +3462,7 @@ void test_atomic_full(void)
        || !defined(AO_HAVE_short_and_write)
       MISSING(AO_short_and);
 #   endif
-    s &= 57;
+    s = s & 57;
 # endif
 # if defined(AO_HAVE_short_fetch_compare_and_swap_full)
     TA_assert(AO_short_fetch_compare_and_swap_full(&s, 14, 117) == 25);
@@ -3351,7 +3480,7 @@ void test_atomic_full(void)
     TA_assert(b == 42);
 # else
     MISSING(AO_char_compare_and_swap);
-    if (*(volatile char *)&b == 13) b = 42;
+    if (*(volatile unsigned char *)&b == 13) b = 42;
 # endif
 # if defined(AO_HAVE_char_or_full)
     AO_char_or_full(&b, 66);
@@ -3365,7 +3494,7 @@ void test_atomic_full(void)
        || !defined(AO_HAVE_char_or_write)
       MISSING(AO_char_or);
 #   endif
-    b |= 66;
+    b = b | 66;
 # endif
 # if defined(AO_HAVE_char_xor_full)
     AO_char_xor_full(&b, 181);
@@ -3379,7 +3508,7 @@ void test_atomic_full(void)
        || !defined(AO_HAVE_char_xor_write)
       MISSING(AO_char_xor);
 #   endif
-    b ^= 181;
+    b = b ^ 181;
 # endif
 # if defined(AO_HAVE_char_and_full)
     AO_char_and_full(&b, 57);
@@ -3393,7 +3522,7 @@ void test_atomic_full(void)
        || !defined(AO_HAVE_char_and_write)
       MISSING(AO_char_and);
 #   endif
-    b &= 57;
+    b = b & 57;
 # endif
 # if defined(AO_HAVE_char_fetch_compare_and_swap_full)
     TA_assert(AO_char_fetch_compare_and_swap_full(&b, 14, 117) == 25);
@@ -3425,7 +3554,7 @@ void test_atomic_full(void)
        || !defined(AO_HAVE_int_or_write)
       MISSING(AO_int_or);
 #   endif
-    zz |= 66;
+    zz = zz | 66;
 # endif
 # if defined(AO_HAVE_int_xor_full)
     AO_int_xor_full(&zz, 181);
@@ -3439,7 +3568,7 @@ void test_atomic_full(void)
        || !defined(AO_HAVE_int_xor_write)
       MISSING(AO_int_xor);
 #   endif
-    zz ^= 181;
+    zz = zz ^ 181;
 # endif
 # if defined(AO_HAVE_int_and_full)
     AO_int_and_full(&zz, 57);
@@ -3453,7 +3582,7 @@ void test_atomic_full(void)
        || !defined(AO_HAVE_int_and_write)
       MISSING(AO_int_and);
 #   endif
-    zz &= 57;
+    zz = zz & 57;
 # endif
 # if defined(AO_HAVE_int_fetch_compare_and_swap_full)
     TA_assert(AO_int_fetch_compare_and_swap_full(&zz, 14, 117) == 25);
@@ -3573,6 +3702,9 @@ void test_atomic_full(void)
 # else
     MISSING(AO_double_compare_and_swap);
 # endif
+# if defined(AO_HAVE_double_fetch_compare_and_swap_full) && defined(CPPCHECK)
+    (void)AO_double_fetch_compare_and_swap_full(&w, w, w);
+# endif
 }
 /*
  * Copyright (c) 2003 by Hewlett-Packard Company.  All rights reserved.
@@ -3603,6 +3735,16 @@ void test_atomic_full(void)
 #define MISSING(name) \
   printf("Missing: %s\n", #name "_release_write")
 
+#undef INIT_BEFORE_FIRST_STORE
+#if (AO_GNUC_PREREQ(13, 0) || defined(AO_MEMORY_SANITIZER) || defined(LINT2) \
+     || (defined(__e2k__) && defined(AO_FAT_POINTER))) \
+    && defined(AO_PREFER_GENERALIZED)
+  /* Explicitly initialize variable (to any value) before generalized   */
+  /* AO_store call to avoid a false warning about use of uninitialized  */
+  /* variable in a compare-and-swap operation.                          */
+# define INIT_BEFORE_FIRST_STORE
+#endif
+
 #if defined(CPPCHECK)
   void list_atomic_release_write(void);
   void char_list_atomic_release_write(void);
@@ -3611,12 +3753,23 @@ void test_atomic_full(void)
   void double_list_atomic_release_write(void);
 #endif
 
+#undef LVAR_VOLATILE
+#if defined(LINT2) && !defined(CPPCHECK)
+  /* Workaround a warning that the argument of TA_assert() has a side   */
+  /* effect because the variable is volatile.                           */
+# define LVAR_VOLATILE /* empty */
+#else
+  /* Workaround a cppcheck warning that the expression passed to        */
+  /* TA_assert() is always true.                                        */
+# define LVAR_VOLATILE volatile
+#endif
+
 void test_atomic_release_write(void)
 {
-  AO_t x;
-  unsigned char b;
-  unsigned short s;
-  unsigned int zz;
+  LVAR_VOLATILE AO_t x;
+  LVAR_VOLATILE unsigned char b;
+  LVAR_VOLATILE unsigned short s;
+  LVAR_VOLATILE unsigned int zz;
 # if defined(AO_HAVE_test_and_set_release_write)
     AO_TS_t z = AO_TS_INITIALIZER;
 # endif
@@ -3628,7 +3781,8 @@ void test_atomic_release_write(void)
 # endif
 # if defined(AO_HAVE_compare_and_swap_double_release_write) \
      || defined(AO_HAVE_compare_double_and_swap_double_release_write) \
-     || defined(AO_HAVE_double_compare_and_swap_release_write)
+     || defined(AO_HAVE_double_compare_and_swap_release_write) \
+     || defined(AO_HAVE_double_fetch_compare_and_swap_release_write) && defined(CPPCHECK)
     static AO_double_t w; /* static to avoid misalignment */
     w.AO_val1 = 0;
     w.AO_val2 = 0;
@@ -3648,9 +3802,8 @@ void test_atomic_release_write(void)
     MISSING(AO_nop);
 # endif
 # if defined(AO_HAVE_store_release_write)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile AO_t *)&x = 0; /* initialize to avoid false warning */
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile AO_t *)&x = 0;
 #   endif
     AO_store_release_write(&x, 13);
     TA_assert(x == 13);
@@ -3689,17 +3842,17 @@ void test_atomic_release_write(void)
     TA_assert(AO_fetch_and_add1_release_write(&x) == 13);
 # else
     MISSING(AO_fetch_and_add1);
-    ++x;
+    /* Note: do not use compound assignment for a volatile variable. */
+    x = x + 1;
 # endif
 # if defined(AO_HAVE_fetch_and_sub1_release_write)
     TA_assert(AO_fetch_and_sub1_release_write(&x) == 14);
 # else
     MISSING(AO_fetch_and_sub1);
-    --x;
+    x = x - 1;
 # endif
 # if defined(AO_HAVE_short_store_release_write)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile short *)&s = 0;
 #   endif
     AO_short_store_release_write(&s, 13);
@@ -3713,7 +3866,7 @@ void test_atomic_release_write(void)
     s = 13;
 # endif
 # if defined(AO_HAVE_short_load_release_write)
-    TA_assert(AO_short_load(&s) == 13);
+    TA_assert(AO_short_load_release_write(&s) == 13);
 # elif !defined(AO_HAVE_short_load) || !defined(AO_HAVE_short_load_acquire) \
        || !defined(AO_HAVE_short_load_acquire_read) \
        || !defined(AO_HAVE_short_load_dd_acquire_read) \
@@ -3731,19 +3884,18 @@ void test_atomic_release_write(void)
     TA_assert(AO_short_fetch_and_add1_release_write(&s) == 13);
 # else
     MISSING(AO_short_fetch_and_add1);
-    ++s;
+    s = s + 1;
 # endif
 # if defined(AO_HAVE_short_fetch_and_sub1_release_write)
     TA_assert(AO_short_fetch_and_sub1_release_write(&s) == 14);
 # else
     MISSING(AO_short_fetch_and_sub1);
-    --s;
+    s = s - 1;
 # endif
   TA_assert(*(volatile short *)&s == 13);
 # if defined(AO_HAVE_char_store_release_write)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile char *)&b = 0;
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile unsigned char *)&b = 0;
 #   endif
     AO_char_store_release_write(&b, 13);
 # else
@@ -3756,7 +3908,7 @@ void test_atomic_release_write(void)
     b = 13;
 # endif
 # if defined(AO_HAVE_char_load_release_write)
-    TA_assert(AO_char_load(&b) == 13);
+    TA_assert(AO_char_load_release_write(&b) == 13);
 # elif !defined(AO_HAVE_char_load) || !defined(AO_HAVE_char_load_acquire) \
        || !defined(AO_HAVE_char_load_acquire_read) \
        || !defined(AO_HAVE_char_load_dd_acquire_read) \
@@ -3773,18 +3925,17 @@ void test_atomic_release_write(void)
     TA_assert(AO_char_fetch_and_add1_release_write(&b) == 13);
 # else
     MISSING(AO_char_fetch_and_add1);
-    ++b;
+    b = b + 1;
 # endif
 # if defined(AO_HAVE_char_fetch_and_sub1_release_write)
     TA_assert(AO_char_fetch_and_sub1_release_write(&b) == 14);
 # else
     MISSING(AO_char_fetch_and_sub1);
-    --b;
+    b = b - 1;
 # endif
-  TA_assert(*(volatile char *)&b == 13);
+  TA_assert(*(volatile unsigned char *)&b == 13);
 # if defined(AO_HAVE_int_store_release_write)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile int *)&zz = 0;
 #   endif
     AO_int_store_release_write(&zz, 13);
@@ -3798,7 +3949,7 @@ void test_atomic_release_write(void)
     zz = 13;
 # endif
 # if defined(AO_HAVE_int_load_release_write)
-    TA_assert(AO_int_load(&zz) == 13);
+    TA_assert(AO_int_load_release_write(&zz) == 13);
 # elif !defined(AO_HAVE_int_load) || !defined(AO_HAVE_int_load_acquire) \
        || !defined(AO_HAVE_int_load_acquire_read) \
        || !defined(AO_HAVE_int_load_dd_acquire_read) \
@@ -3815,13 +3966,13 @@ void test_atomic_release_write(void)
     TA_assert(AO_int_fetch_and_add1_release_write(&zz) == 13);
 # else
     MISSING(AO_int_fetch_and_add1);
-    ++zz;
+    zz = zz + 1;
 # endif
 # if defined(AO_HAVE_int_fetch_and_sub1_release_write)
     TA_assert(AO_int_fetch_and_sub1_release_write(&zz) == 14);
 # else
     MISSING(AO_int_fetch_and_sub1);
-    --zz;
+    zz = zz - 1;
 # endif
   TA_assert(*(volatile int *)&zz == 13);
 # if defined(AO_HAVE_compare_and_swap_release_write)
@@ -3843,7 +3994,7 @@ void test_atomic_release_write(void)
        || !defined(AO_HAVE_or_release_write) || !defined(AO_HAVE_or_write)
       MISSING(AO_or);
 #   endif
-    x |= 66;
+    x = x | 66;
 # endif
 # if defined(AO_HAVE_xor_release_write)
     AO_xor_release_write(&x, 181);
@@ -3855,7 +4006,7 @@ void test_atomic_release_write(void)
        || !defined(AO_HAVE_xor_release_write) || !defined(AO_HAVE_xor_write)
       MISSING(AO_xor);
 #   endif
-    x ^= 181;
+    x = x ^ 181;
 # endif
 # if defined(AO_HAVE_and_release_write)
     AO_and_release_write(&x, 57);
@@ -3867,7 +4018,7 @@ void test_atomic_release_write(void)
        || !defined(AO_HAVE_and_release_write) || !defined(AO_HAVE_and_write)
       MISSING(AO_and);
 #   endif
-    x &= 57;
+    x = x & 57;
 # endif
 # if defined(AO_HAVE_fetch_compare_and_swap_release_write)
     TA_assert(AO_fetch_compare_and_swap_release_write(&x, 14, 117) == 25);
@@ -3899,7 +4050,7 @@ void test_atomic_release_write(void)
        || !defined(AO_HAVE_short_or_write)
       MISSING(AO_short_or);
 #   endif
-    s |= 66;
+    s = s | 66;
 # endif
 # if defined(AO_HAVE_short_xor_release_write)
     AO_short_xor_release_write(&s, 181);
@@ -3914,7 +4065,7 @@ void test_atomic_release_write(void)
        || !defined(AO_HAVE_short_xor_write)
       MISSING(AO_short_xor);
 #   endif
-    s ^= 181;
+    s = s ^ 181;
 # endif
 # if defined(AO_HAVE_short_and_release_write)
     AO_short_and_release_write(&s, 57);
@@ -3929,7 +4080,7 @@ void test_atomic_release_write(void)
        || !defined(AO_HAVE_short_and_write)
       MISSING(AO_short_and);
 #   endif
-    s &= 57;
+    s = s & 57;
 # endif
 # if defined(AO_HAVE_short_fetch_compare_and_swap_release_write)
     TA_assert(AO_short_fetch_compare_and_swap_release_write(&s, 14, 117) == 25);
@@ -3947,7 +4098,7 @@ void test_atomic_release_write(void)
     TA_assert(b == 42);
 # else
     MISSING(AO_char_compare_and_swap);
-    if (*(volatile char *)&b == 13) b = 42;
+    if (*(volatile unsigned char *)&b == 13) b = 42;
 # endif
 # if defined(AO_HAVE_char_or_release_write)
     AO_char_or_release_write(&b, 66);
@@ -3961,7 +4112,7 @@ void test_atomic_release_write(void)
        || !defined(AO_HAVE_char_or_write)
       MISSING(AO_char_or);
 #   endif
-    b |= 66;
+    b = b | 66;
 # endif
 # if defined(AO_HAVE_char_xor_release_write)
     AO_char_xor_release_write(&b, 181);
@@ -3975,7 +4126,7 @@ void test_atomic_release_write(void)
        || !defined(AO_HAVE_char_xor_write)
       MISSING(AO_char_xor);
 #   endif
-    b ^= 181;
+    b = b ^ 181;
 # endif
 # if defined(AO_HAVE_char_and_release_write)
     AO_char_and_release_write(&b, 57);
@@ -3989,7 +4140,7 @@ void test_atomic_release_write(void)
        || !defined(AO_HAVE_char_and_write)
       MISSING(AO_char_and);
 #   endif
-    b &= 57;
+    b = b & 57;
 # endif
 # if defined(AO_HAVE_char_fetch_compare_and_swap_release_write)
     TA_assert(AO_char_fetch_compare_and_swap_release_write(&b, 14, 117) == 25);
@@ -4021,7 +4172,7 @@ void test_atomic_release_write(void)
        || !defined(AO_HAVE_int_or_write)
       MISSING(AO_int_or);
 #   endif
-    zz |= 66;
+    zz = zz | 66;
 # endif
 # if defined(AO_HAVE_int_xor_release_write)
     AO_int_xor_release_write(&zz, 181);
@@ -4035,7 +4186,7 @@ void test_atomic_release_write(void)
        || !defined(AO_HAVE_int_xor_write)
       MISSING(AO_int_xor);
 #   endif
-    zz ^= 181;
+    zz = zz ^ 181;
 # endif
 # if defined(AO_HAVE_int_and_release_write)
     AO_int_and_release_write(&zz, 57);
@@ -4049,7 +4200,7 @@ void test_atomic_release_write(void)
        || !defined(AO_HAVE_int_and_write)
       MISSING(AO_int_and);
 #   endif
-    zz &= 57;
+    zz = zz & 57;
 # endif
 # if defined(AO_HAVE_int_fetch_compare_and_swap_release_write)
     TA_assert(AO_int_fetch_compare_and_swap_release_write(&zz, 14, 117) == 25);
@@ -4169,6 +4320,9 @@ void test_atomic_release_write(void)
 # else
     MISSING(AO_double_compare_and_swap);
 # endif
+# if defined(AO_HAVE_double_fetch_compare_and_swap_release_write) && defined(CPPCHECK)
+    (void)AO_double_fetch_compare_and_swap_release_write(&w, w, w);
+# endif
 }
 /*
  * Copyright (c) 2003 by Hewlett-Packard Company.  All rights reserved.
@@ -4199,6 +4353,16 @@ void test_atomic_release_write(void)
 #define MISSING(name) \
   printf("Missing: %s\n", #name "_acquire_read")
 
+#undef INIT_BEFORE_FIRST_STORE
+#if (AO_GNUC_PREREQ(13, 0) || defined(AO_MEMORY_SANITIZER) || defined(LINT2) \
+     || (defined(__e2k__) && defined(AO_FAT_POINTER))) \
+    && defined(AO_PREFER_GENERALIZED)
+  /* Explicitly initialize variable (to any value) before generalized   */
+  /* AO_store call to avoid a false warning about use of uninitialized  */
+  /* variable in a compare-and-swap operation.                          */
+# define INIT_BEFORE_FIRST_STORE
+#endif
+
 #if defined(CPPCHECK)
   void list_atomic_acquire_read(void);
   void char_list_atomic_acquire_read(void);
@@ -4207,12 +4371,23 @@ void test_atomic_release_write(void)
   void double_list_atomic_acquire_read(void);
 #endif
 
+#undef LVAR_VOLATILE
+#if defined(LINT2) && !defined(CPPCHECK)
+  /* Workaround a warning that the argument of TA_assert() has a side   */
+  /* effect because the variable is volatile.                           */
+# define LVAR_VOLATILE /* empty */
+#else
+  /* Workaround a cppcheck warning that the expression passed to        */
+  /* TA_assert() is always true.                                        */
+# define LVAR_VOLATILE volatile
+#endif
+
 void test_atomic_acquire_read(void)
 {
-  AO_t x;
-  unsigned char b;
-  unsigned short s;
-  unsigned int zz;
+  LVAR_VOLATILE AO_t x;
+  LVAR_VOLATILE unsigned char b;
+  LVAR_VOLATILE unsigned short s;
+  LVAR_VOLATILE unsigned int zz;
 # if defined(AO_HAVE_test_and_set_acquire_read)
     AO_TS_t z = AO_TS_INITIALIZER;
 # endif
@@ -4224,7 +4399,8 @@ void test_atomic_acquire_read(void)
 # endif
 # if defined(AO_HAVE_compare_and_swap_double_acquire_read) \
      || defined(AO_HAVE_compare_double_and_swap_double_acquire_read) \
-     || defined(AO_HAVE_double_compare_and_swap_acquire_read)
+     || defined(AO_HAVE_double_compare_and_swap_acquire_read) \
+     || defined(AO_HAVE_double_fetch_compare_and_swap_acquire_read) && defined(CPPCHECK)
     static AO_double_t w; /* static to avoid misalignment */
     w.AO_val1 = 0;
     w.AO_val2 = 0;
@@ -4244,9 +4420,8 @@ void test_atomic_acquire_read(void)
     MISSING(AO_nop);
 # endif
 # if defined(AO_HAVE_store_acquire_read)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile AO_t *)&x = 0; /* initialize to avoid false warning */
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile AO_t *)&x = 0;
 #   endif
     AO_store_acquire_read(&x, 13);
     TA_assert(x == 13);
@@ -4285,17 +4460,17 @@ void test_atomic_acquire_read(void)
     TA_assert(AO_fetch_and_add1_acquire_read(&x) == 13);
 # else
     MISSING(AO_fetch_and_add1);
-    ++x;
+    /* Note: do not use compound assignment for a volatile variable. */
+    x = x + 1;
 # endif
 # if defined(AO_HAVE_fetch_and_sub1_acquire_read)
     TA_assert(AO_fetch_and_sub1_acquire_read(&x) == 14);
 # else
     MISSING(AO_fetch_and_sub1);
-    --x;
+    x = x - 1;
 # endif
 # if defined(AO_HAVE_short_store_acquire_read)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile short *)&s = 0;
 #   endif
     AO_short_store_acquire_read(&s, 13);
@@ -4309,7 +4484,7 @@ void test_atomic_acquire_read(void)
     s = 13;
 # endif
 # if defined(AO_HAVE_short_load_acquire_read)
-    TA_assert(AO_short_load(&s) == 13);
+    TA_assert(AO_short_load_acquire_read(&s) == 13);
 # elif !defined(AO_HAVE_short_load) || !defined(AO_HAVE_short_load_acquire) \
        || !defined(AO_HAVE_short_load_acquire_read) \
        || !defined(AO_HAVE_short_load_dd_acquire_read) \
@@ -4327,19 +4502,18 @@ void test_atomic_acquire_read(void)
     TA_assert(AO_short_fetch_and_add1_acquire_read(&s) == 13);
 # else
     MISSING(AO_short_fetch_and_add1);
-    ++s;
+    s = s + 1;
 # endif
 # if defined(AO_HAVE_short_fetch_and_sub1_acquire_read)
     TA_assert(AO_short_fetch_and_sub1_acquire_read(&s) == 14);
 # else
     MISSING(AO_short_fetch_and_sub1);
-    --s;
+    s = s - 1;
 # endif
   TA_assert(*(volatile short *)&s == 13);
 # if defined(AO_HAVE_char_store_acquire_read)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile char *)&b = 0;
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile unsigned char *)&b = 0;
 #   endif
     AO_char_store_acquire_read(&b, 13);
 # else
@@ -4352,7 +4526,7 @@ void test_atomic_acquire_read(void)
     b = 13;
 # endif
 # if defined(AO_HAVE_char_load_acquire_read)
-    TA_assert(AO_char_load(&b) == 13);
+    TA_assert(AO_char_load_acquire_read(&b) == 13);
 # elif !defined(AO_HAVE_char_load) || !defined(AO_HAVE_char_load_acquire) \
        || !defined(AO_HAVE_char_load_acquire_read) \
        || !defined(AO_HAVE_char_load_dd_acquire_read) \
@@ -4369,18 +4543,17 @@ void test_atomic_acquire_read(void)
     TA_assert(AO_char_fetch_and_add1_acquire_read(&b) == 13);
 # else
     MISSING(AO_char_fetch_and_add1);
-    ++b;
+    b = b + 1;
 # endif
 # if defined(AO_HAVE_char_fetch_and_sub1_acquire_read)
     TA_assert(AO_char_fetch_and_sub1_acquire_read(&b) == 14);
 # else
     MISSING(AO_char_fetch_and_sub1);
-    --b;
+    b = b - 1;
 # endif
-  TA_assert(*(volatile char *)&b == 13);
+  TA_assert(*(volatile unsigned char *)&b == 13);
 # if defined(AO_HAVE_int_store_acquire_read)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile int *)&zz = 0;
 #   endif
     AO_int_store_acquire_read(&zz, 13);
@@ -4394,7 +4567,7 @@ void test_atomic_acquire_read(void)
     zz = 13;
 # endif
 # if defined(AO_HAVE_int_load_acquire_read)
-    TA_assert(AO_int_load(&zz) == 13);
+    TA_assert(AO_int_load_acquire_read(&zz) == 13);
 # elif !defined(AO_HAVE_int_load) || !defined(AO_HAVE_int_load_acquire) \
        || !defined(AO_HAVE_int_load_acquire_read) \
        || !defined(AO_HAVE_int_load_dd_acquire_read) \
@@ -4411,13 +4584,13 @@ void test_atomic_acquire_read(void)
     TA_assert(AO_int_fetch_and_add1_acquire_read(&zz) == 13);
 # else
     MISSING(AO_int_fetch_and_add1);
-    ++zz;
+    zz = zz + 1;
 # endif
 # if defined(AO_HAVE_int_fetch_and_sub1_acquire_read)
     TA_assert(AO_int_fetch_and_sub1_acquire_read(&zz) == 14);
 # else
     MISSING(AO_int_fetch_and_sub1);
-    --zz;
+    zz = zz - 1;
 # endif
   TA_assert(*(volatile int *)&zz == 13);
 # if defined(AO_HAVE_compare_and_swap_acquire_read)
@@ -4439,7 +4612,7 @@ void test_atomic_acquire_read(void)
        || !defined(AO_HAVE_or_release_write) || !defined(AO_HAVE_or_write)
       MISSING(AO_or);
 #   endif
-    x |= 66;
+    x = x | 66;
 # endif
 # if defined(AO_HAVE_xor_acquire_read)
     AO_xor_acquire_read(&x, 181);
@@ -4451,7 +4624,7 @@ void test_atomic_acquire_read(void)
        || !defined(AO_HAVE_xor_release_write) || !defined(AO_HAVE_xor_write)
       MISSING(AO_xor);
 #   endif
-    x ^= 181;
+    x = x ^ 181;
 # endif
 # if defined(AO_HAVE_and_acquire_read)
     AO_and_acquire_read(&x, 57);
@@ -4463,7 +4636,7 @@ void test_atomic_acquire_read(void)
        || !defined(AO_HAVE_and_release_write) || !defined(AO_HAVE_and_write)
       MISSING(AO_and);
 #   endif
-    x &= 57;
+    x = x & 57;
 # endif
 # if defined(AO_HAVE_fetch_compare_and_swap_acquire_read)
     TA_assert(AO_fetch_compare_and_swap_acquire_read(&x, 14, 117) == 25);
@@ -4495,7 +4668,7 @@ void test_atomic_acquire_read(void)
        || !defined(AO_HAVE_short_or_write)
       MISSING(AO_short_or);
 #   endif
-    s |= 66;
+    s = s | 66;
 # endif
 # if defined(AO_HAVE_short_xor_acquire_read)
     AO_short_xor_acquire_read(&s, 181);
@@ -4510,7 +4683,7 @@ void test_atomic_acquire_read(void)
        || !defined(AO_HAVE_short_xor_write)
       MISSING(AO_short_xor);
 #   endif
-    s ^= 181;
+    s = s ^ 181;
 # endif
 # if defined(AO_HAVE_short_and_acquire_read)
     AO_short_and_acquire_read(&s, 57);
@@ -4525,7 +4698,7 @@ void test_atomic_acquire_read(void)
        || !defined(AO_HAVE_short_and_write)
       MISSING(AO_short_and);
 #   endif
-    s &= 57;
+    s = s & 57;
 # endif
 # if defined(AO_HAVE_short_fetch_compare_and_swap_acquire_read)
     TA_assert(AO_short_fetch_compare_and_swap_acquire_read(&s, 14, 117) == 25);
@@ -4543,7 +4716,7 @@ void test_atomic_acquire_read(void)
     TA_assert(b == 42);
 # else
     MISSING(AO_char_compare_and_swap);
-    if (*(volatile char *)&b == 13) b = 42;
+    if (*(volatile unsigned char *)&b == 13) b = 42;
 # endif
 # if defined(AO_HAVE_char_or_acquire_read)
     AO_char_or_acquire_read(&b, 66);
@@ -4557,7 +4730,7 @@ void test_atomic_acquire_read(void)
        || !defined(AO_HAVE_char_or_write)
       MISSING(AO_char_or);
 #   endif
-    b |= 66;
+    b = b | 66;
 # endif
 # if defined(AO_HAVE_char_xor_acquire_read)
     AO_char_xor_acquire_read(&b, 181);
@@ -4571,7 +4744,7 @@ void test_atomic_acquire_read(void)
        || !defined(AO_HAVE_char_xor_write)
       MISSING(AO_char_xor);
 #   endif
-    b ^= 181;
+    b = b ^ 181;
 # endif
 # if defined(AO_HAVE_char_and_acquire_read)
     AO_char_and_acquire_read(&b, 57);
@@ -4585,7 +4758,7 @@ void test_atomic_acquire_read(void)
        || !defined(AO_HAVE_char_and_write)
       MISSING(AO_char_and);
 #   endif
-    b &= 57;
+    b = b & 57;
 # endif
 # if defined(AO_HAVE_char_fetch_compare_and_swap_acquire_read)
     TA_assert(AO_char_fetch_compare_and_swap_acquire_read(&b, 14, 117) == 25);
@@ -4617,7 +4790,7 @@ void test_atomic_acquire_read(void)
        || !defined(AO_HAVE_int_or_write)
       MISSING(AO_int_or);
 #   endif
-    zz |= 66;
+    zz = zz | 66;
 # endif
 # if defined(AO_HAVE_int_xor_acquire_read)
     AO_int_xor_acquire_read(&zz, 181);
@@ -4631,7 +4804,7 @@ void test_atomic_acquire_read(void)
        || !defined(AO_HAVE_int_xor_write)
       MISSING(AO_int_xor);
 #   endif
-    zz ^= 181;
+    zz = zz ^ 181;
 # endif
 # if defined(AO_HAVE_int_and_acquire_read)
     AO_int_and_acquire_read(&zz, 57);
@@ -4645,7 +4818,7 @@ void test_atomic_acquire_read(void)
        || !defined(AO_HAVE_int_and_write)
       MISSING(AO_int_and);
 #   endif
-    zz &= 57;
+    zz = zz & 57;
 # endif
 # if defined(AO_HAVE_int_fetch_compare_and_swap_acquire_read)
     TA_assert(AO_int_fetch_compare_and_swap_acquire_read(&zz, 14, 117) == 25);
@@ -4765,6 +4938,9 @@ void test_atomic_acquire_read(void)
 # else
     MISSING(AO_double_compare_and_swap);
 # endif
+# if defined(AO_HAVE_double_fetch_compare_and_swap_acquire_read) && defined(CPPCHECK)
+    (void)AO_double_fetch_compare_and_swap_acquire_read(&w, w, w);
+# endif
 }
 /*
  * Copyright (c) 2003 by Hewlett-Packard Company.  All rights reserved.
@@ -4795,6 +4971,16 @@ void test_atomic_acquire_read(void)
 #define MISSING(name) \
   printf("Missing: %s\n", #name "_dd_acquire_read")
 
+#undef INIT_BEFORE_FIRST_STORE
+#if (AO_GNUC_PREREQ(13, 0) || defined(AO_MEMORY_SANITIZER) || defined(LINT2) \
+     || (defined(__e2k__) && defined(AO_FAT_POINTER))) \
+    && defined(AO_PREFER_GENERALIZED)
+  /* Explicitly initialize variable (to any value) before generalized   */
+  /* AO_store call to avoid a false warning about use of uninitialized  */
+  /* variable in a compare-and-swap operation.                          */
+# define INIT_BEFORE_FIRST_STORE
+#endif
+
 #if defined(CPPCHECK)
   void list_atomic_dd_acquire_read(void);
   void char_list_atomic_dd_acquire_read(void);
@@ -4803,12 +4989,23 @@ void test_atomic_acquire_read(void)
   void double_list_atomic_dd_acquire_read(void);
 #endif
 
+#undef LVAR_VOLATILE
+#if defined(LINT2) && !defined(CPPCHECK)
+  /* Workaround a warning that the argument of TA_assert() has a side   */
+  /* effect because the variable is volatile.                           */
+# define LVAR_VOLATILE /* empty */
+#else
+  /* Workaround a cppcheck warning that the expression passed to        */
+  /* TA_assert() is always true.                                        */
+# define LVAR_VOLATILE volatile
+#endif
+
 void test_atomic_dd_acquire_read(void)
 {
-  AO_t x;
-  unsigned char b;
-  unsigned short s;
-  unsigned int zz;
+  LVAR_VOLATILE AO_t x;
+  LVAR_VOLATILE unsigned char b;
+  LVAR_VOLATILE unsigned short s;
+  LVAR_VOLATILE unsigned int zz;
 # if defined(AO_HAVE_test_and_set_dd_acquire_read)
     AO_TS_t z = AO_TS_INITIALIZER;
 # endif
@@ -4820,7 +5017,8 @@ void test_atomic_dd_acquire_read(void)
 # endif
 # if defined(AO_HAVE_compare_and_swap_double_dd_acquire_read) \
      || defined(AO_HAVE_compare_double_and_swap_double_dd_acquire_read) \
-     || defined(AO_HAVE_double_compare_and_swap_dd_acquire_read)
+     || defined(AO_HAVE_double_compare_and_swap_dd_acquire_read) \
+     || defined(AO_HAVE_double_fetch_compare_and_swap_dd_acquire_read) && defined(CPPCHECK)
     static AO_double_t w; /* static to avoid misalignment */
     w.AO_val1 = 0;
     w.AO_val2 = 0;
@@ -4840,9 +5038,8 @@ void test_atomic_dd_acquire_read(void)
     MISSING(AO_nop);
 # endif
 # if defined(AO_HAVE_store_dd_acquire_read)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile AO_t *)&x = 0; /* initialize to avoid false warning */
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile AO_t *)&x = 0;
 #   endif
     AO_store_dd_acquire_read(&x, 13);
     TA_assert(x == 13);
@@ -4881,17 +5078,17 @@ void test_atomic_dd_acquire_read(void)
     TA_assert(AO_fetch_and_add1_dd_acquire_read(&x) == 13);
 # else
     MISSING(AO_fetch_and_add1);
-    ++x;
+    /* Note: do not use compound assignment for a volatile variable. */
+    x = x + 1;
 # endif
 # if defined(AO_HAVE_fetch_and_sub1_dd_acquire_read)
     TA_assert(AO_fetch_and_sub1_dd_acquire_read(&x) == 14);
 # else
     MISSING(AO_fetch_and_sub1);
-    --x;
+    x = x - 1;
 # endif
 # if defined(AO_HAVE_short_store_dd_acquire_read)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile short *)&s = 0;
 #   endif
     AO_short_store_dd_acquire_read(&s, 13);
@@ -4905,7 +5102,7 @@ void test_atomic_dd_acquire_read(void)
     s = 13;
 # endif
 # if defined(AO_HAVE_short_load_dd_acquire_read)
-    TA_assert(AO_short_load(&s) == 13);
+    TA_assert(AO_short_load_dd_acquire_read(&s) == 13);
 # elif !defined(AO_HAVE_short_load) || !defined(AO_HAVE_short_load_acquire) \
        || !defined(AO_HAVE_short_load_acquire_read) \
        || !defined(AO_HAVE_short_load_dd_acquire_read) \
@@ -4923,19 +5120,18 @@ void test_atomic_dd_acquire_read(void)
     TA_assert(AO_short_fetch_and_add1_dd_acquire_read(&s) == 13);
 # else
     MISSING(AO_short_fetch_and_add1);
-    ++s;
+    s = s + 1;
 # endif
 # if defined(AO_HAVE_short_fetch_and_sub1_dd_acquire_read)
     TA_assert(AO_short_fetch_and_sub1_dd_acquire_read(&s) == 14);
 # else
     MISSING(AO_short_fetch_and_sub1);
-    --s;
+    s = s - 1;
 # endif
   TA_assert(*(volatile short *)&s == 13);
 # if defined(AO_HAVE_char_store_dd_acquire_read)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
-      *(volatile char *)&b = 0;
+#   ifdef INIT_BEFORE_FIRST_STORE
+      *(volatile unsigned char *)&b = 0;
 #   endif
     AO_char_store_dd_acquire_read(&b, 13);
 # else
@@ -4948,7 +5144,7 @@ void test_atomic_dd_acquire_read(void)
     b = 13;
 # endif
 # if defined(AO_HAVE_char_load_dd_acquire_read)
-    TA_assert(AO_char_load(&b) == 13);
+    TA_assert(AO_char_load_dd_acquire_read(&b) == 13);
 # elif !defined(AO_HAVE_char_load) || !defined(AO_HAVE_char_load_acquire) \
        || !defined(AO_HAVE_char_load_acquire_read) \
        || !defined(AO_HAVE_char_load_dd_acquire_read) \
@@ -4965,18 +5161,17 @@ void test_atomic_dd_acquire_read(void)
     TA_assert(AO_char_fetch_and_add1_dd_acquire_read(&b) == 13);
 # else
     MISSING(AO_char_fetch_and_add1);
-    ++b;
+    b = b + 1;
 # endif
 # if defined(AO_HAVE_char_fetch_and_sub1_dd_acquire_read)
     TA_assert(AO_char_fetch_and_sub1_dd_acquire_read(&b) == 14);
 # else
     MISSING(AO_char_fetch_and_sub1);
-    --b;
+    b = b - 1;
 # endif
-  TA_assert(*(volatile char *)&b == 13);
+  TA_assert(*(volatile unsigned char *)&b == 13);
 # if defined(AO_HAVE_int_store_dd_acquire_read)
-#   if (defined(AO_MEMORY_SANITIZER) || defined(LINT2)) \
-       && defined(AO_PREFER_GENERALIZED)
+#   ifdef INIT_BEFORE_FIRST_STORE
       *(volatile int *)&zz = 0;
 #   endif
     AO_int_store_dd_acquire_read(&zz, 13);
@@ -4990,7 +5185,7 @@ void test_atomic_dd_acquire_read(void)
     zz = 13;
 # endif
 # if defined(AO_HAVE_int_load_dd_acquire_read)
-    TA_assert(AO_int_load(&zz) == 13);
+    TA_assert(AO_int_load_dd_acquire_read(&zz) == 13);
 # elif !defined(AO_HAVE_int_load) || !defined(AO_HAVE_int_load_acquire) \
        || !defined(AO_HAVE_int_load_acquire_read) \
        || !defined(AO_HAVE_int_load_dd_acquire_read) \
@@ -5007,13 +5202,13 @@ void test_atomic_dd_acquire_read(void)
     TA_assert(AO_int_fetch_and_add1_dd_acquire_read(&zz) == 13);
 # else
     MISSING(AO_int_fetch_and_add1);
-    ++zz;
+    zz = zz + 1;
 # endif
 # if defined(AO_HAVE_int_fetch_and_sub1_dd_acquire_read)
     TA_assert(AO_int_fetch_and_sub1_dd_acquire_read(&zz) == 14);
 # else
     MISSING(AO_int_fetch_and_sub1);
-    --zz;
+    zz = zz - 1;
 # endif
   TA_assert(*(volatile int *)&zz == 13);
 # if defined(AO_HAVE_compare_and_swap_dd_acquire_read)
@@ -5035,7 +5230,7 @@ void test_atomic_dd_acquire_read(void)
        || !defined(AO_HAVE_or_release_write) || !defined(AO_HAVE_or_write)
       MISSING(AO_or);
 #   endif
-    x |= 66;
+    x = x | 66;
 # endif
 # if defined(AO_HAVE_xor_dd_acquire_read)
     AO_xor_dd_acquire_read(&x, 181);
@@ -5047,7 +5242,7 @@ void test_atomic_dd_acquire_read(void)
        || !defined(AO_HAVE_xor_release_write) || !defined(AO_HAVE_xor_write)
       MISSING(AO_xor);
 #   endif
-    x ^= 181;
+    x = x ^ 181;
 # endif
 # if defined(AO_HAVE_and_dd_acquire_read)
     AO_and_dd_acquire_read(&x, 57);
@@ -5059,7 +5254,7 @@ void test_atomic_dd_acquire_read(void)
        || !defined(AO_HAVE_and_release_write) || !defined(AO_HAVE_and_write)
       MISSING(AO_and);
 #   endif
-    x &= 57;
+    x = x & 57;
 # endif
 # if defined(AO_HAVE_fetch_compare_and_swap_dd_acquire_read)
     TA_assert(AO_fetch_compare_and_swap_dd_acquire_read(&x, 14, 117) == 25);
@@ -5091,7 +5286,7 @@ void test_atomic_dd_acquire_read(void)
        || !defined(AO_HAVE_short_or_write)
       MISSING(AO_short_or);
 #   endif
-    s |= 66;
+    s = s | 66;
 # endif
 # if defined(AO_HAVE_short_xor_dd_acquire_read)
     AO_short_xor_dd_acquire_read(&s, 181);
@@ -5106,7 +5301,7 @@ void test_atomic_dd_acquire_read(void)
        || !defined(AO_HAVE_short_xor_write)
       MISSING(AO_short_xor);
 #   endif
-    s ^= 181;
+    s = s ^ 181;
 # endif
 # if defined(AO_HAVE_short_and_dd_acquire_read)
     AO_short_and_dd_acquire_read(&s, 57);
@@ -5121,7 +5316,7 @@ void test_atomic_dd_acquire_read(void)
        || !defined(AO_HAVE_short_and_write)
       MISSING(AO_short_and);
 #   endif
-    s &= 57;
+    s = s & 57;
 # endif
 # if defined(AO_HAVE_short_fetch_compare_and_swap_dd_acquire_read)
     TA_assert(AO_short_fetch_compare_and_swap_dd_acquire_read(&s, 14, 117) == 25);
@@ -5139,7 +5334,7 @@ void test_atomic_dd_acquire_read(void)
     TA_assert(b == 42);
 # else
     MISSING(AO_char_compare_and_swap);
-    if (*(volatile char *)&b == 13) b = 42;
+    if (*(volatile unsigned char *)&b == 13) b = 42;
 # endif
 # if defined(AO_HAVE_char_or_dd_acquire_read)
     AO_char_or_dd_acquire_read(&b, 66);
@@ -5153,7 +5348,7 @@ void test_atomic_dd_acquire_read(void)
        || !defined(AO_HAVE_char_or_write)
       MISSING(AO_char_or);
 #   endif
-    b |= 66;
+    b = b | 66;
 # endif
 # if defined(AO_HAVE_char_xor_dd_acquire_read)
     AO_char_xor_dd_acquire_read(&b, 181);
@@ -5167,7 +5362,7 @@ void test_atomic_dd_acquire_read(void)
        || !defined(AO_HAVE_char_xor_write)
       MISSING(AO_char_xor);
 #   endif
-    b ^= 181;
+    b = b ^ 181;
 # endif
 # if defined(AO_HAVE_char_and_dd_acquire_read)
     AO_char_and_dd_acquire_read(&b, 57);
@@ -5181,7 +5376,7 @@ void test_atomic_dd_acquire_read(void)
        || !defined(AO_HAVE_char_and_write)
       MISSING(AO_char_and);
 #   endif
-    b &= 57;
+    b = b & 57;
 # endif
 # if defined(AO_HAVE_char_fetch_compare_and_swap_dd_acquire_read)
     TA_assert(AO_char_fetch_compare_and_swap_dd_acquire_read(&b, 14, 117) == 25);
@@ -5213,7 +5408,7 @@ void test_atomic_dd_acquire_read(void)
        || !defined(AO_HAVE_int_or_write)
       MISSING(AO_int_or);
 #   endif
-    zz |= 66;
+    zz = zz | 66;
 # endif
 # if defined(AO_HAVE_int_xor_dd_acquire_read)
     AO_int_xor_dd_acquire_read(&zz, 181);
@@ -5227,7 +5422,7 @@ void test_atomic_dd_acquire_read(void)
        || !defined(AO_HAVE_int_xor_write)
       MISSING(AO_int_xor);
 #   endif
-    zz ^= 181;
+    zz = zz ^ 181;
 # endif
 # if defined(AO_HAVE_int_and_dd_acquire_read)
     AO_int_and_dd_acquire_read(&zz, 57);
@@ -5241,7 +5436,7 @@ void test_atomic_dd_acquire_read(void)
        || !defined(AO_HAVE_int_and_write)
       MISSING(AO_int_and);
 #   endif
-    zz &= 57;
+    zz = zz & 57;
 # endif
 # if defined(AO_HAVE_int_fetch_compare_and_swap_dd_acquire_read)
     TA_assert(AO_int_fetch_compare_and_swap_dd_acquire_read(&zz, 14, 117) == 25);
@@ -5360,5 +5555,8 @@ void test_atomic_dd_acquire_read(void)
     TA_assert(w.AO_val1 == 0 && w.AO_val2 == 0);
 # else
     MISSING(AO_double_compare_and_swap);
+# endif
+# if defined(AO_HAVE_double_fetch_compare_and_swap_dd_acquire_read) && defined(CPPCHECK)
+    (void)AO_double_fetch_compare_and_swap_dd_acquire_read(&w, w, w);
 # endif
 }

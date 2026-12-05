@@ -8,12 +8,14 @@ bbdoc: BASIC/BlitzMax runtime
 End Rem
 Module BRL.Blitz
 
-ModuleInfo "Version: 1.33"
+ModuleInfo "Version: 1.34"
 ModuleInfo "Author: Mark Sibly"
 ModuleInfo "License: zlib/libpng"
 ModuleInfo "Copyright: Blitz Research Ltd"
 ModuleInfo "Modserver: BRL"
 '
+ModuleInfo "History: 1.34"
+ModuleInfo "History: Update to bdwgc 8.3.0.c790120"
 ModuleInfo "History: 1.33"
 ModuleInfo "History: Added optional RunAppLoop frame and stop callbacks"
 ModuleInfo "History: 1.32"
@@ -184,7 +186,6 @@ Import "bdwgc/os_dep.c"
 Import "bdwgc/mark_rts.c"
 Import "bdwgc/headers.c"
 Import "bdwgc/mark.c"
-Import "bdwgc/obj_map.c"
 Import "bdwgc/blacklst.c"
 Import "bdwgc/finalize.c"
 Import "bdwgc/new_hblk.c"

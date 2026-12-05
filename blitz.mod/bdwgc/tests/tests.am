@@ -8,9 +8,11 @@
 # provided the above notices are retained, and a notice that the code was
 # modified is included with the above copyright notice.
 
-# Common libs to *_LDADD for most tests.
+# Common libs to `*_LDADD` for most tests.
 test_ldadd = $(nodist_libgc_la_OBJECTS) $(top_builddir)/libgc.la \
             $(EXTRA_TEST_LIBS)
+
+TESTS_ENVIRONMENT = GC_PROMPT_DISABLED=1
 
 TESTS += gctest$(EXEEXT)
 check_PROGRAMS += gctest
@@ -25,15 +27,17 @@ endif
 gctest_DEPENDENCIES = $(top_builddir)/libgc.la
 
 if EMSCRIPTEN
-# Note: because of libtool, you'll need to point your browser to
-# .libs/gctest.html, not gctest.html at topdir.
+# Note: because of `libtool`, you will need to point your browser to
+# ".libs/gctest.html", not "gctest.html" at `topdir`.
 check_PROGRAMS += gctest.html
 gctest_html_SOURCES = $(gctest_SOURCES)
 gctest_html_LDADD = $(gctest_LDADD)
-# Bug in the linker not being able to determine that _memalign and _memset
-# are needed? it's part of mmap.
-gctest_html_LDFLAGS = -s "EXPORTED_FUNCTIONS=['_memalign', '_main', '_memset']"
 endif
+
+TESTS += dbgfunctest$(EXEEXT)
+check_PROGRAMS += dbgfunctest
+dbgfunctest_SOURCES = tests/dbgfunc.c
+dbgfunctest_LDADD = $(test_ldadd)
 
 TESTS += hugetest$(EXEEXT)
 check_PROGRAMS += hugetest
@@ -59,6 +63,11 @@ TESTS += smashtest$(EXEEXT)
 check_PROGRAMS += smashtest
 smashtest_SOURCES = tests/smash.c
 smashtest_LDADD = $(test_ldadd)
+
+TESTS += typedtest$(EXEEXT)
+check_PROGRAMS += typedtest
+typedtest_SOURCES = tests/typed.c
+typedtest_LDADD = $(test_ldadd)
 
 TESTS += staticrootstest$(EXEEXT)
 check_PROGRAMS += staticrootstest
@@ -121,6 +130,7 @@ threadleaktest_LDADD = $(test_ldadd) $(THREADDLLIBS)
 endif
 
 if CPLUSPLUS
+
 TESTS += cpptest$(EXEEXT)
 check_PROGRAMS += cpptest
 cpptest_SOURCES = tests/cpp.cc
@@ -129,12 +139,28 @@ cpptest_LDADD = gc_badalc.o gc_cpp.o $(test_ldadd) $(CXXLIBS)
 else
 cpptest_LDADD = libgccpp.la $(nodist_libgc_la_OBJECTS) \
                 $(EXTRA_TEST_LIBS) $(CXXLIBS)
-## In case of static libraries build, libgc.a is already referenced in
-## dependency_libs attribute of libgccpp.la file.
+## In case of static libraries build, `libgc.a` file is already referenced in
+## `dependency_libs` attribute of `libgccpp.la` file.
 if ENABLE_SHARED
 cpptest_LDADD += $(top_builddir)/libgc.la
 endif
 endif
+
+if GC_TBA_LIBRARY
+TESTS += treetest$(EXEEXT)
+check_PROGRAMS += treetest
+treetest_SOURCES = tests/tree.cc
+if AVOID_CPP_LIB
+treetest_LDADD = gc_badalc.o $(test_ldadd) $(CXXLIBS)
+else
+treetest_LDADD = libgctba.la $(nodist_libgc_la_OBJECTS) \
+                $(EXTRA_TEST_LIBS) $(CXXLIBS)
+if ENABLE_SHARED
+treetest_LDADD += $(top_builddir)/libgc.la
+endif
+endif
+endif
+
 endif
 
 if ENABLE_DISCLAIM
@@ -165,16 +191,19 @@ endif
 
 endif
 
-# Run the tests directly (without test-driver):
+# Run the tests directly (without `test-driver`):
 .PHONY: check-without-test-driver
+check-without-test-driver: export GC_PROMPT_DISABLED=1
 check-without-test-driver: $(TESTS)
 	./gctest$(EXEEXT)
+	./dbgfunctest$(EXEEXT)
 	./hugetest$(EXEEXT)
 	./leaktest$(EXEEXT)
 	./middletest$(EXEEXT)
 	./realloctest$(EXEEXT)
 	./smashtest$(EXEEXT)
 	./staticrootstest$(EXEEXT)
+	./typedtest$(EXEEXT)
 	test ! -f atomicopstest$(EXEEXT) || ./atomicopstest$(EXEEXT)
 	test ! -f cpptest$(EXEEXT) || ./cpptest$(EXEEXT)
 	test ! -f disclaim_bench$(EXEEXT) || ./disclaim_bench$(EXEEXT)
@@ -184,5 +213,6 @@ check-without-test-driver: $(TESTS)
 	test ! -f threadkeytest$(EXEEXT) || ./threadkeytest$(EXEEXT)
 	test ! -f threadleaktest$(EXEEXT) || ./threadleaktest$(EXEEXT)
 	test ! -f tracetest$(EXEEXT) || ./tracetest$(EXEEXT)
+	test ! -f treetest$(EXEEXT) || ./treetest$(EXEEXT)
 	test ! -f weakmaptest$(EXEEXT) || ./weakmaptest$(EXEEXT)
 	./cordtest$(EXEEXT)

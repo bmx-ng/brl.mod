@@ -1,256 +1,1135 @@
 
 == [8.3.0] (development) ==
 
+* Acquire allocator lock in GC_is_tmp_root and GC_register_disclaim_proc
 * Add 'lib' prefix to build artifact names in Makefile.direct
-* Add I_HOLD_LOCK assertion to scratch_alloc/recycle and their callers
+* Add API to get total stopped-world marking time
+* Add I_HOLD_LOCK assertion to callers of GC_get_maps (refactoring)
+* Add Linux example to cmake.md
+* Add assertion about kind argument range in GC_register_describe_type_fn
+* Add assertion about minimal value of GC_GCJ_MARK_DESCR_OFFSET
+* Add assertion in GC_set_fl_marks that there is no loop in freelist
+* Add assertion on GC_envfile_length value in GC_envfile_getenv()
+* Add assertion that GC_high_water is initialized in GC_clear_stack
+* Add assertion that custom setspecific is not called to overwrite value
+* Add assertion that result is not forwarding address in GC_install_header
+* Add assertion that value stored to GC_obj_map[] fits element type
 * Add assertion to GC_maybe_gc that GC is not in progress
 * Add assertion to ensure GC_unmapped_bytes cannot underflow
+* Add assertion to thread-local GC_gcj_malloc that thread key is initialized
+* Add assertion to verify GC_threads hash table entries are chained properly
 * Add assertions about GC_mark_state to alloc.c and mark.c
+* Add assertions about hidden ptr lowest bit in toggle-refs implementation
+* Add callback API to support ephemeron marking
+* Add check that gc_hdrs.h and gc_locks.h are included only from gc_priv.h
 * Add check-deps goal to Makefiles to build the tests but not execute them
+* Add comment about '.S' file extension in CMake script (documentation)
+* Add debug logging to GC_clear_exclusion_table and GC_exclude_static_roots
 * Add minimal testing of GC_allow_register_threads
 * Add missing cast in GC_is_init_called (refactoring)
 * Add missing undef GC_NO_THREAD_REDIRECTS in threaded tests
+* Add random-sized memory allocations to middletest
+* Add testing of remaining API functions (gctest and leaktest)
+* Add tree test written in C++ and linked with libgctba
+* Add verbose logging of events of getting memory from OS
 * Adjust comments in block_unmap_inner
 * Adjust comments referring glibc version (documentation)
+* Adjust header includes in cord .c files (refactoring)
+* Adjust indent inside case statements in configure.ac (reformatting)
 * Adjust indentation in C preprocessor directives (reformatting)
 * Adjust naming of Win32/64 and x86/64 words in comments and documentation
+* Adjust pointer-to-int cast in GC_register_dynamic_libraries for WinCE
+* Adjust printed message for random backtrace (refactoring)
+* Adjust printed usage message of code/de, cpptest and tools
 * Adjust printing on amount of unmapped memory after GC
+* Allow 1-byte pointers alignment for bcc and wcc
+* Allow GC state to be re-initialized (in some configurations)
+* Allow GC_push_roots to work even when no exclusions registered
 * Allow custom AO_SRC_DIR, CURSES, EXEEXT, HOSTCC/CFLAGS for Makefile.direct
 * Allow disable USE_PROC_FOR_LIBRARIES even if malloc is redirected on Linux
+* Allow gc_allocator<T> and friends to be defined in namespace boehmgc
+* Allow incremental GC on OpenBSD
 * Allow mprotect-based incremental GC on AIX and for all Linux targets
+* Allow passing custom CC and CXX to Makefile.direct
 * Allow passing custom CFLAGS[_EXTRA] to Makefile.direct
+* Allow single signal usage for both world suspend and resume in gctest
 * Allow testing of retry-signals functionality
+* Allow to build libgc with same signal to suspend/resume threads (Linux)
 * Allow to build with forced WRAP_MARK_SOME
+* Allow to call GC_dump_regions and GC_print_free_list by gctest
 * Allow to compile tests with custom NTHREADS set to zero
+* Allow to cross-compile for macOS with missing mach-o/getsect.h
+* Allow to omit operator new/delete definitions in gc_cpp
+* Allow to randomly choose a CPU core if AO ops are emulated with locks
 * Allow to skip heap expansion in GC_init
 * Allow to unmap memory block right in GC cycle where block is freed
+* Allow to use print/check_marks_int_list() in gctest
 * Allow to use same signal for thread suspend and restart (default on E2K)
+* Always declare GC_quiet variable in gc_priv.h (refactoring)
+* Always declare GC_set_and_save_fault_handler before its definition
+* Always invoke pending finalizers in GC_generic_malloc_uncollectable
+* Always mention 'dlopen' and 'pthreads' in lower case (documentation)
+* Always notify of full GC before promoting black lists
+* Always pass non-zero size to oom_fn in GC_FAST_MALLOC_GRANS()
+* Always print error details message when gctest fails
 * Always set only one bit past end in GC_set_hdr_marks
+* Always specify relative path for private headers mentioned in .md docs
 * Assert SET_HDR does not write to GC_all_nils
-* Assert in GC_typed_mark_proc that GC lock is held by some collecting thread
+* Assert allocator lock held in GC_add_roots_inner and its callers
+* Assert allocator lock held in GC_reset_finalizer_nested
+* Assert allocator lock held in add_leaked/smashed, check_heap_proc
+* Assert allocator lock held in scratch_alloc/recycle and their callers
+* Assert allocator lock held in start/continue_reclaim and reclaim_all
+* Assert allocator lock held to ensure no race on reveal hidden pointers
+* Assert allocator lock held while GC_our_memory is updated
+* Assert in typed_mark_proc that allocator lock held by some collecting thread
 * Assert that bm_table is already initialized when GC_double_descr used
 * Assert that disappearing links are accessible during registration and GC
-* Assert that size of element of a typed object is non-zero (refactoring)
+* Assert that size of element of a typed object is nonzero (refactoring)
+* Assume argument of GC_set_fl_marks is non-null (refactoring)
+* Avoid affect of GC_ALWAYS_MULTITHREADED on logic of min_bytes_allocd()
+* Avoid code duplication across link_map-based GC_register_dynamic_libraries
+* Avoid code duplication between pthread_support.c and win32_threads.c
+* Avoid code duplication in FirstDLOpenedLinkMap, SysVGetDataStart
+* Avoid code duplication in GC_core_gcj_malloc (refactoring)
+* Avoid code duplication in GC_dyld_image_add/remove on Darwin (refactoring)
+* Avoid code duplication in GC_incremental_protection_needs (refactoring)
 * Avoid code duplication in GC_make_array_descriptor (refactoring)
+* Avoid code duplication in HAVE_FLAG_WNO_FRAME_ADDRESS of CMake script
+* Avoid code duplication in HEURISTIC1/STACK_GRAN dummy macros definition
+* Avoid code duplication in IGNORE_OFF_PAGE-specific malloc functions
 * Avoid code duplication regarding GC_push_roots in GC_mark_some_inner
 * Avoid duplication of magic numbers in disclaim.c, weakmap.c (refactoring)
+* Avoid fn call inlining in GC_call_with_stack_base/gc_active
+* Avoid static variable name duplication in GC_is_static/tmp_root
 * Avoid unmap of memory allocated during GC init regardless of threshold
+* Avoid useless GC_allochblk() call if GC_merge_unmapped() did nothing
+* Better describe NUMERIC_THREAD_ID macro in gc_locks.h
 * Better document GC_generate_random_heap/valid_address API functions
-* Better document GC_no_dls
+* Better document GC_no_dls and NO_DEBUGGING macro
+* Better document GC_print_free_list regarding allocator lock
+* Better document PACKAGE_VERSION in gc_version.h and build scripts
+* Better document and simplify define CAN_SAVE_CALL_ARGS in gcconfig.h
+* Better document link argument of GC_general_register_disappearing_link
+* Better document missing debugging version for aligned allocation routines
+* Better document out-of-memory behavior of API memory allocation functions
+* Better document preprocessor-related pointer checking routines in gc.h
+* Better document why REVEAL_POINTER should be used with allocator lock held
+* Better separate libgc build- and use-time macro descriptions in README
+* Break several magic test strings into substrings in cordtest
+* Build and run cordtest on make check in digimars.mak
+* Build cord.lib static library by digimars.mak
+* Build cord/de test by WCC_MAKEFILE on Win32
+* Build de.exe by digimars.mak (dmc)
 * Build extra/gc.c in digimars.mak
+* Build tests by default in CMake script
 * Build with GC_wcsdup support if wcslen exists
+* Call ENTER/EXIT_GC() by GC_stop/start_world_external()
 * Call GC_init_parallel only from GC_init (refactoring)
+* Call HDR() holding lock in GC_free and GC_generic_malloc_uncollectable
+* Call syscall() to get E2K procedure stack directly in caller function
 * Change GC_Thread_Rep in pthread_support.h to match that of win32_threads.c
+* Change GC_bool definition from int to char (refactoring)
+* Change GC_build_fl prototype to accept size in granules (refactoring)
+* Change GC_gcj_malloc and friends to accept const pointer to descriptor
+* Change GC_warn_proc API to accept const C string
+* Change MACH_TYPE value to 'ARM32' for NaCl
+* Change NOT_MARKED value to nonzero (refactoring)
+* Change buffer size static variable in GC_get_maps to have zero init
 * Change default GC_time_limit value from 50 to 15 ms
 * Change default value of max_prior_attempts to 3
+* Change enable_threads default to off if threads are unsupported (CMake)
+* Change file extension of README.* to lower case in doc/platforms
+* Change last_back_trace_gc_no initialization to zero (refactoring)
 * Change minimum heap growth to one block if requested explicitly
 * Change p local variable to current_p in push_all/conditional_eager
+* Change return type of GC_get_memory_use() from size_t to word
+* Change return type of GET_MEM() to void pointer (refactoring)
+* Change suggested folder name of CMake build artifacts to 'build'
 * Change type of GC_collecting variable to match atomic operations over it
+* Change type of GC_find_header() argument to a const typeless pointer
+* Change type of client_data of GC_iterate_free_hblks from word to a pointer
+* Change type of collect_a_little_inner argument from int to size_t
+* Change type of hb_sz field (of hblkhdr) from word back to size_t
+* Change type of internal variables from word to size_t where applicable
+* Check highest bit of word using SIGNB instead of cast to signed_word
+* Check out-of-memory and set in_thread_creation inside GC_new_thread
 * Check pointer tag in all mark procedures (E2K)
+* Check pr_pagesize field when reading pagedata file on Solaris
+* Check that pointer after char in struct is properly aligned in gctest
+* Clear GC_thread_key thread-local value on unregistering the thread
+* Clear stack in GC_core_gcj_malloc only after releasing allocator lock
 * Collapse arch macro defines where possible (refactoring)
+* Comment out argument names of functions in cord public headers
+* Compile gc_dlopen.c and specific.c conditionally in Makefile.am
+* Compute local variables in GC_reclaim_small_nonempty_block only if needed
 * Consistent naming of GC_thread local variables (refactoring)
+* Consistent naming of variables of obj_kind type (refactoring)
+* Consistent use of CHECK_OUT_OF_MEMORY() in tests (refactoring)
+* Consistently use '__sparc' predefined macro w/o trailing underscores
+* Consistently use GC_word (instead of word) type in tests (refactoring)
+* Consistently use LinuxThreads name in documentation
+* Control redirection internally using REDIRECT_MALLOC_DEBUG/UNCOLLECTABLE
+* Convert autoconf/cmake/cords/environment README to Markdown format
+* Declare GC_abort_on_oom() as no-return
 * Declare GC_noop1 as public function unconditionally
 * Declare GC_register_stackbottom symbol as internal on IA64 (refactoring)
-* Define ALIGNMENT macro based on CPP_WORDSZ value by default (refactoring)
+* Declare non-public GC_find_limit in a single place (refactoring)
+* Declare variables and arguments as pointer to const where applicable
+* Declare variables used for debugging in checksums.c as 'extern C'
+* Define ALIGNMENT macro based on CPP_PTRSZ value by default (refactoring)
+* Define AO_t to size_t instead of word (refactoring)
+* Define GC_GCJ_MARK_DESCR_OFFSET public macro
 * Define GC_GLIBC_PREREQ internal macro (refactoring)
+* Define GC_GRANULE_BYTES macro based on GC_GRANULE_PTRS value (refactoring)
+* Define GC_VERSION_VAL_T public macro (refactoring)
 * Define GC_get_parallel and GC_set_markers_count in single-threaded GC
+* Define GC_is_static_root as static symbol (refactoring)
+* Define GC_print_stats as GC_INNER (refactoring)
 * Define GC_save_regs_ret_val variable only if used on IA64 (refactoring)
+* Define GC_self_thread_inner to lookup GC_thread of current thread
 * Define GC_thread type in a single place both for pthreads and Win32
+* Define HBLK_PAGE_ALIGNED() macro for internal use (refactoring)
+* Define LAZY_THRESHOLD const value as long in cord (refactoring)
+* Define STACK_GRAN only if needed (refactoring)
+* Define THREAD_ID_TO_VPTR internal macro (refactoring)
+* Define and use GC_find_starting_hblk inline function (refactoring)
 * Define and use SIGNAL_BASED_STOP_WORLD macro internally (refactoring)
+* Define clear/set_all_fl_marks internal functions (refactoring)
+* Define counter variables as static in gctest (refactoring)
+* Define getter and setter for CORD_oom_fn
 * Define internal macro NO_SEH_AVAILABLE where SEH is absent (refactoring)
+* Define internal macro for pointers rounding up by a mask (refactoring)
 * Define macros in gcconfig.h to use sigaction for SIGSEGV and SIGBUS
 * Define marker_[b]sp only if needed (refactoring)
-* Define op and nwords local variables consistently across typd_mlc.c
+* Define op and nwords/lpw local variables consistently across typd_mlc.c
+* Define public GC_GRANULE_PTRS macro
+* Define public GC_MALLOC_EXPLICITLY_TYPED_IGNORE_OFF_PAGE()
 * Define public GC_[p]valloc() and redirect to them in leak_detector.h
+* Define sized delete operator in 'gc' class
+* Define tunable values in cordtest as macro (refactoring)
+* Define variable GC_mach_threads as static again (refactoring)
+* Describe strategies to scan data roots on stack (Emscripten)
+* Detect GC_PROMPT_DISABLED environment var to support non-interactive mode
+* Detect mutually exclusive options in build scripts
+* Detect overflow of size_t value addition before the operation in cordbscs
+* Detect presence of pthread_sigmask() in configure and cmake scripts
 * Disable H/W tag checking in mark procedures by default (E2K)
 * Disable memory unmapping explicitly in gcconfig.h for Emscripten
+* Disallow explicit unregister of non-main thread if registered by DllMain
 * Discard sections with pseudo-paths except heap in register_map_entries
+* Discontinue OpenBSD uthreads (GC_OPENBSD_UTHREADS) support
+* Discontinue support of ancient Amiga, Encore Multimax, Macintosh, Xerox PCR
+* Discontinue support of configure '--enable-gcov' option
+* Do incremental mark some in GC_collect_a_little even if GC is disabled
+* Do not add extra byte to large ignore-off-page and uncollectible objects
+* Do not break C string literals into two parts where possible (reformatting)
+* Do not check INV_SZ_COMPUTATION_CHECK macro (refactoring)
+* Do not check dl_iterate_phdr presence by build scripts on OS X and Win32
+* Do not check for a misaligned pointer twice in GC_is_visible (refactoring)
+* Do not check presence of getcontext and dl_iterate_phdr by cmake on Win32
+* Do not compare boolean expressions to TRUE and FALSE (refactoring)
 * Do not compile pthread_start.c on Cygwin even if build shared libs (CMake)
 * Do not compile pthread_stop_world.c on Darwin (CMake)
+* Do not compile unsupported parallel markers if GC_DISCOVER_TASK_THREADS
+* Do not count time spent processing toggle-refs in stopped_mark
+* Do not decrement ecos_gc_brk pointer in tiny_sbrk (refactoring)
+* Do not define GC_max_thread_index_p1 variable if GC_NO_THREADS_DISCOVERY
 * Do not define GC_pthread_start/exit for Orbis and Sony PSP (refactoring)
 * Do not define GETPAGESIZE on Win32 (refactoring)
-* Do not define THREAD_SANITIZER if GC is built w/o threads support
+* Do not define SIG_HNDLR_PTR on Darwin unless really used
+* Do not define THREAD_SANITIZER if GC is built w/o multi-threading support
+* Do not define USE_PROC_FOR_LIBRARIES for NaCl
+* Do not define _WINDOWS macro in digimars.mak (refactoring)
+* Do not define init_win32/register_root_section if cannot target pre-Win2K
+* Do not define next_page as volatile in GC_SysVGetDataStart
+* Do not do unnecessary GC_read_dirty() from GC_enable_incremental
+* Do not expect GC_collect_or_expand to return false in GC_allocobj/large
+* Do not expose GC_nacl_gc_thread_self variable outside pthread_stop_world.c
+* Do not flush registers before reading procedure stack on E2K
 * Do not free entry in GC_delete_gc_thread to match that on Win32
+* Do not hard-code page size for wasm32-wasi (refactoring)
+* Do not include gc_pthread_redirects.h from extra/gc.c unless pthreads
+* Do not include gcconfig.h from extra/symbian source files (refactoring)
 * Do not include sched.h from pthread_start.c (refactoring)
 * Do not invoke GC_approx_sp() repeatedly in GC_stopped_mark (refactoring)
+* Do not invoke finalizers during thread creation or destruction
+* Do not iterate over heap blocks in GC_get_memory_use
+* Do not mention 'hblkhdr' in tree.md (for purpose of checking by cspell)
+* Do not prohibit threaded builds with malloc redirection on non-Linux
 * Do not put atomic_ops[_sysdeps].o to libgc.a in Makefile.direct
 * Do not reference internal files in comments of public header files
+* Do not require explicit GC initialization in gctest on Cygwin and Darwin
 * Do not set SIGBUS handler to catch write faults on Linux
+* Do not store E2K procedure stack to GC heap (refactoring)
 * Do not treat warnings as errors by default in digimars.mak
+* Do not turn off strict-aliasing optimizations
+* Do not use GC lock in GC_print_callers (refactoring)
+* Do not use GC_x_THREADS internally except GC_WIN32_THREADS (refactoring)
+* Do not use _CrtDbgReport() if NO_CRTDBGREPORT macro defined (MSVC/debug)
+* Do not use address of a local variable to get approximate stack pointer
+* Do not use atomic intrinsic in assertion of GC_reclaim_generic
+* Do not use deprecated _dyld_bind_fully_image_containing_address (Darwin)
+* Do not use deprecated get_etext and get_end on Darwin
+* Do not use deprecated getsectbynamefromheader_64 (Darwin)
+* Do not use integer division in GC_soft_read_dirty
 * Do not wrap mark_some to catch faults if libraries registration is off
 * Document GC_ENABLE_SUSPEND_THREAD better in configure
+* Document GC_print_free_list shortly in gc_inline.h
 * Document GC_with_callee_saves_pushed better
 * Document argument of GC_is_marked in gc_mark.h
+* Document assumption about allocator lock for GC_clear_exclusion_table
+* Document macros in config.h not referring to README (configure)
 * Document that GC_is_X API functions may return only zero or one
+* Document that GC_unregister_my_thread result value is dummy
+* Eliminate 'array subscript has type char' compiler warnings in os_dep
+* Eliminate 'atomic_thread_fence is unsupported with tsan' gcc-11 warning
 * Eliminate 'boolean result used in bitwise op' cppcheck FP in GC_thr_init
+* Eliminate 'cast discards const from target ptr type' clang warning in cord
+* Eliminate 'cast discards const/volatile from target type' warnings in libgc
+* Eliminate 'cast discards volatile from type' warnings in cordxtra, gctest
 * Eliminate 'checking if 1U<<12 is less than zero' cppcheck FP warning
+* Eliminate 'compound assignment with volatile left operand' g++ warning
+* Eliminate 'conversion may change sign' clang warnings in cord and tests
+* Eliminate 'increment for volatile-qualified type deprecated' g++ warning
 * Eliminate 'n obtained from untrusted source' code defect FP in test_cpp
+* Eliminate 'no previous prototype' clang warnings
+* Eliminate 'no-return function does return' lcc warning in default_on_abort
+* Eliminate 'obj_displ scope can be reduced' cppcheck warning in gc_pmark.h
 * Eliminate 'parameter can be declared as const pointer' cppcheck warnings
 * Eliminate 'scope of p variable could be reduced' cppcheck warning in de.c
+* Eliminate 'sizeof mismatch' code defect FP in GC_is_visible
 * Eliminate 'skipping config since static_assert is unknown' cppcheck FP
+* Eliminate 'strerror is not thread-safe' code defect in tests
 * Eliminate 'struct treenode member is never used' cppcheck warning
+* Eliminate 'volatile-qualified arg parameter' g++ warning in mach_dep.c
+* Eliminate 'x might be clobbered' gcc-13 warning in setjmp_test
+* Eliminate code duplication in GC_PREFETCH_FOR_WRITE generic definition
+* Eliminate duplicate use of GC_obj_kinds[k] in GC_generic_malloc_many
+* Enable HBLKSIZE values up to 64K
+* Enable prefetch for MSVC (Windows/x86 and Windows/x64)
 * Enable prefetch loop in GC_mark_from on E2K
+* Enable tools/if_mach.c compilation on Windows
 * Enable without_libatomic_ops for targets requiring atomic_ops.c (CMake)
+* Ensure ENTER_GC() is not called recursively
 * Ensure GC is initialized when GC_push_all_stacks() is called (refactoring)
-* Ensure GC lock is held in GC_reset_finalizer_nested (refactoring)
-* Ensure GC lock is held in add_leaked/smashed, check_heap_proc (refactoring)
+* Ensure GC_dirty_inner symbol could be patched at runtime
+* Ensure GC_enable_incremental variable is accessed holding the lock
 * Ensure GC_n_set_marks() does not count extra bits in hb_marks
-* Ensure GC_our_memory is updated while holding GC lock (refactoring)
+* Ensure USE_WINALLOC is defined only for Win32 excluding Xbox One
 * Ensure a collection occurs between adjacent heap expansions
+* Ensure all macros defined in public cord_pos.h have 'CORD_' prefix
+* Ensure const value has proper type before negation operation in msvc_dbg
 * Ensure every test prints a message on success
+* Ensure that GC_init does not allocate any object itself (refactoring)
+* Exit with a distinct code in case of exec fail in if_mach utility
+* Exit with non-zero code if RegisterClass or CreateWindow failed in de_win
+* Exit with zero code if no arguments are given to cord/de and disclaim_bench
+* Explicitly check that word has at least 32 bits in shifts by 20+ bits
+* Explicitly specify initializer for STATIC variables (refactoring)
+* Export CORD_ec_append_cord(), CORD_ec_flush_buf() from cord shared library
+* Export CORD_oom_fn public variable from cord shared library
 * Export GC_apply_to_all_blocks() and GC_is_black_listed() as public API
+* Export GC_debug_generic_malloc and define public GC_GENERIC_MALLOC
+* Export get/set_abort_func even in case of SMALL_CONFIG
+* Export get/set_manual_vdb_allowed even in case of SMALL_CONFIG
+* Export setter and getter for pointer checking print procedures
+* Expose functions to enable pushing of custom proc and ranges
 * Fail threadkeytest on pthread_create error in main loop
+* Fix 'destructor is not marked with override specifier' cppcheck warning
+* Fix 'possibly undefined macro AC_ENABLE_SHARED' autoreconf error
+* Fix 'unexpected heap growth' fail in gctest if GC_INITIAL_HEAP_SIZE is set
 * Fix digimars.mak to build 'all' by default
-* Force pthread_mutex_lock usage for GC lock if ThreadSanitizer
+* Fix double call of unregister_my_thread if thread registered by DllMain
+* Fix gctest failure for non-default MARK_DESCR_OFFSET
+* Fix missing GC_register_dynamic_libraries_dl_iterate_phdr on Solaris
+* Fix missing hyphenation in documentation
+* Fix register_dynamic_libraries if compile with Address Sanitizer on Linux
+* Fix thread_id variable definition placement in main of subthreadcreatetest
+* Fix undefined behavior caused by potential overflow in MAKE_COOLER
+* Force pthread_mutex_lock usage for allocator lock if ThreadSanitizer
+* Freshen MIT licensing terms of gc_allocator.h
 * Get libpthread.so '.text' mapping only for glibc prior to v2.34 (Linux)
+* Group 'stubborn' API function declarations together (refactoring)
+* Group GC_free and GC_realloc API declarations (refactoring)
 * Group NEED_FIND_LIMIT definitions in gcconfig.h (refactoring)
+* Group all thread id fields together in GC_thread (refactoring)
+* Group char-width fields together in GC_arrays (refactoring)
+* Group functional pointers in struct finalizable_object (refactoring)
 * Group functions related to GC_calloc_explicitly_typed (refactoring)
+* Implement LONG_MULT in portable way using multiplication of 32-bit words
+* Implement shared locks and provide enable_rwlock build script option
+* Improve ABORT message in GC_darwin_sigbus
+* Improve GC_memalign and friends to always return object base pointer
 * Include gc/gc[_cpp].h directly except for cord and tests (refactoring)
 * Include gc_inline.h from gc_priv.h (refactoring)
+* Include signal.h conditionally
 * Include stdio.h and stdlib.h only from gc_priv.h (refactoring)
+* Include sys/types.h and unistd.h from a single place (refactoring)
+* Increase maximum number of object kinds to 32 for debug mode
 * Increase number of iterations in leak and middle tests
+* Increase object kinds limit (to 24 items)
+* Increase realloc size twice for some allocations in realloctest
+* Increment allocated objects count after GC_memalign in gctest
 * Initialize GC_retry_signals to true in GC_stop_init (refactoring)
+* Inline store_debug_info to minimize number of callers saved
+* Install ChangeLog among doc files
+* Instruct tests that they are executed in non-interactive mode
+* Introduce READER_LOCK/UNLOCK macros (refactoring)
+* Limit number of GC_collect_or_expand calls in GC_allocobj/large
 * Make abort message unique in write_fault_handler
 * Make all functions static in msvc_dbg.c except for backtrace[_symbols]
+* Make all global variables static in cord/de (refactoring)
+* Make callback of dl_iterate_phdr return only zero or one (refactoring)
+* Make comparisons to the lowest heap boundary strict
+* Make gc_pthread_redirects.h installation independent of threads API
+* Make links to mentioned platforms/README files in doc .md files
+* Make shift size smaller in GC_CLANG/GNUC/GLIBC_PREREQ (refactoring)
+* Mark GC_add_roots_inner() as GC_INNER (refactoring)
+* Mark comments as documentation in public headers
+* Mark down identifiers and code blocks in comments and documentation
+* Mention 'multi-threading support' in comments and documentation uniformly
 * Mention CMake-based build in README.md and README.QUICK
+* Mention all doc files in overview document
+* Mention gc_allocator.h in README.win32 (documentation)
+* Mention proper CURSES value in Makefile.direct to build cord/de test
+* Merge adjacent printf() calls in setjmp_test (refactoring)
+* Minimize THREADS-specific code in GC_invoke_finalizers (refactoring)
+* Minimize code difference between GC_push_marked/unconditionally
+* More clear message about total duration of full collections in gctest
+* Move ENTER/EXIT_GC() call into GC_collect_a_little_inner (refactoring)
 * Move GC_NO_THREADS_DISCOVERY definition to gcconfig.h (refactoring)
+* Move GC_approx_sp() implementation to a macro (refactoring)
+* Move GC_debug_gcj_malloc definition to dbg_mlc.c (refactoring)
+* Move GC_finalizer_nested/skipped variables into GC_arrays (refactoring)
+* Move GC_fl_builder_count definition to mark.c (refactoring)
+* Move GC_unblock_gc_signals to pthread_stop_world.c (refactoring)
+* Move GET_MEM() definition to gc_priv.h (refactoring)
 * Move HAVE_CLOCK_GETTIME definition from gc_priv.h to gcconfig.h
+* Move OS/2 information from README.win32 to README.os2
+* Move TEST_WITH_SYSTEM_MALLOC macro description to gctest.c
+* Move all macros mapping GC_arrays-located variables into struct GC_arrays
+* Move description comment for GC_INNER/API entities from .c to .h file
 * Move fields common between Concatenation and Function to Generic structure
+* Move increment of GC_bytes_allocd to GC_alloc_large (refactoring)
+* Move internals of GC_[signed_]word definition to gc_config_macros.h
 * Move non-cord [pkg]include_HEADERS assignments to include.am (refactoring)
+* Move non-debugging functions from dbg_mlc.c to reclaim.c (refactoring)
 * Move non-license info from LICENSE file to README and vice versa
+* Move platform-dependent getspecific() call to a dedicated function
+* Move platform-specific README files to doc/platforms
 * Move pthread_atfork() call to a separate function (refactoring)
 * Move public header files to include/gc in source tree
+* Move stack-related fields out of GC_thread to GC_stack_context_t
+* Move thread-only functions to pthread_support.c (refactoring)
+* Move used blocks total size checking from check_dirty to print_block_list
+* Move variables representing collector single-threaded state to GC_arrays
+* Move variables to GC_arrays for reinitialization purpose (refactoring)
 * Name all tests consistently (refactoring)
+* Name kind argument and variables uniformly (refactoring)
+* Name macOS platform uniformly in comment and documentation
+* Never use mmap() for storing procedure stack on E2K (refactoring)
+* New API (GC_foreach_heap_section_inner) to iterate over heap blocks
+* New API for disappearing links registration accepting interior pointers
+* New API for more optimal usage of GC_calloc_explicitly_typed
 * New API function (GC_get_hblk_size) to get HBLKSIZE value
+* New API function (GC_set_interrupt_finalizers) to break finalizer loop
+* New API function to check if collector is built with DONT_ADD_BYTE_AT_END
 * New CMake option to link with external libatomic_ops (system library)
 * New GC_count_set_marks_in_hblk and GC_iterate_free_hblks API functions
+* New GC_get_avg_stopped_mark_time_ns API function
+* New macro (DONT_PROTECT_PTRFREE) to never protect pointer-free pages
+* New macro (NO_FIND_LEAK) to turn off support of find-leak mode
+* New macro (NO_MANUAL_VDB) to disallow manual VDB mode
+* New macro NO_ALL_INTERIOR_POINTERS to remove interior pointers support
+* New macro TEST_NO_THREADS to force tests build as single-threaded
+* New option '--enable-uncollectable-redirection' in build scripts
+* New option (GC_DISABLE_SNPRINTF) to prevent snprintf usage by GC_printf
+* New public function (get_supported_vdbs) to list available VDB techniques
+* New public function GC_get_actual_vdb
+* Order GC_register_dynamic_libraries definitions lexicographically
+* Order libgc .c files lexicographically in build scripts
 * Output finalization information by GC_dump
+* Output info by gctest whether the test is multi-threaded
+* Parse PACKAGE_VERSION in configure using 'cut' portable utility
 * Pass ATOMIC_OPS_LIBS to tests using AO primitives directly (Automake)
+* Perform hblk-alignment in os2_alloc() instead of GET_MEM()
+* Perform overflow check before operation on pointer in GC_unix_mmap_get_mem
+* Perform overflow/underflow checks before operation on a pointer
+* Prefix size_t and ptrdiff_t with namespace 'std' in C++ files
+* Prefix/suffix no_sanitize attribute with double underscore (refactoring)
+* Preserve doc folders structure on package install
 * Prevent requesting blocks past max_heapsize in GC_collect_or_expand
-* Prevent use of redirected posix_memalign in GC_haiku_get_mem
+* Prevent result of MAKE_COOLER to be NULL
+* Print duration of testing done in gctest
+* Print heap size in bytes (not MB) in out-of-memory warning if small heap
 * Print in-use heap statistic on heap growth
 * Print iteration number on thread creation or join failure in tests
+* Print new-line in console variant of de_error() of cord/de (refactoring)
 * Print objs_in_block as zero for large objects in GC_print_block_list
+* Print that back-height feature is not available only once
 * Print thread number on marker thread creation failure
 * Print value of links in GC_dump_finalization_links
+* Provide GC_FREEZERO() and redirect platform freezero[all]
+* Provide GC_HIDE/REVEAL_NZ_POINTER public macros
+* Provide GC_REALLOCF() and redirect platform reallocf()
+* Provide GC_debug_malloc_uncollectable_replacement API function
+* Provide GC_init_gcj_malloc_mp with argument of GC_mark_proc type
+* Provide a macro to check dirty bits consistency between MPROTECT/SOFT_VDB
+* Provide a macro to turn off 'heap grown while GC was disabled' warning
+* Provide debugging variant of GC_toggleref_add
+* Provide global non-throwing operator new/delete in gccpp library
+* Provide mechanism to track allocations with heap profiling tools
+* Provide one flag in each add_compile_options/definitions of CMake script
+* Provide wcsdup symbol if redirect malloc
+* Put a space after '-D' option prefix in documentation
+* Put faq.html to codebase, update it and convert it to Markdown format
 * Put gc_badalc/cpp.cpp instead of .cc ones in CMake script (MSVC/BCC/WCC)
 * Really ignore bad GC_INITIAL/MAXIMUM_HEAP_SIZE values
+* Redirect C23 free_sized() and free_aligned_sized() in leak_detector.h
+* Redirect GC_gcj_malloc_ignore_off_page to GC_gcj_malloc for small objects
+* Redirect GC_malloc_explicitly_typed_ignore_off_page for small objects
+* Redirect SunOS obsolete cfree() in leak_detector.h
+* Redirect _aligned_malloc/free() in leak_detector.h
 * Redirect aligned_alloc() and reallocarray() in leak_detector.h
+* Redirect malloc_size() and _msize() in leak_detector.h
+* Reduce initial GC_proc_buf size to 8KB on Solaris
 * Reduce number of iterations in disclaim and cpp tests
 * Reduce scope of local variables used for assertion checking in add_to_fl
+* Reduce size of heap block per-granule maps twice for 4KB heap blocks
+* Reduce some of big constants in tests to fit into 16-bit int type
 * Refactoring of GC_n_set_marks and GC_print_block_descr
+* Refactoring of GC_protect_heap
+* Refactoring of rt_hash()
+* Refine '--enable-redirect-malloc' messages
+* Refine README for autoconf and cmake
+* Refine README.win32 about builds by bcc/dmc/wcc
 * Refine WARN message in GC_proc_read_dirty regarding buffer size
 * Refine column names output by GC_print_block_list
+* Refine comment about call stack saving and gcc option for i686 in os_dep.c
+* Refine comment of GC_find_limit_with_bound
+* Refine comment of LOG_PHT_ENTRIES for the case of impossible collisions
 * Refine comments in code regarding DllMain-based threads registration
+* Refine comparisons to GC_greatest_plausible_heap_addr
+* Refine debug message in GC_suspend_handler_inner
+* Refine documentation of GC_MALLOC_WORDS_KIND
+* Refine documentation of GC_init_gcj_malloc and GC_get_back_ptr_info
+* Refine documentation of GC_register_disclaim_proc and GC_finalized_malloc
+* Refine environment and macros README files
+* Refine gcinterface.md that the allocator belongs to SGI STL
+* Refine main README about the ways available to build the library
+* Refine that GC_save_regs_in_stack is used by save_callers only on SPARC
+* Reformat C-style block comments to have no trailing star at EOLn
+* Reformat all C/C++ files with clang-format v19 based on GNU style
+* Reformat code of GC_save_callers()
+* Reformat some messages in configure.ac
 * Relax required dependencies for atomicopstest (CMake)
 * Remove -o option where not needed in Makefile.direct (refactoring)
+* Remove CORD_max_len debugging symbol
+* Remove EXPORTED_FUNCTIONS linker flag for gctest (Emscripten)
+* Remove GC_*_THREADS macros description from README
+* Remove GC_INVOKE_FINALIZERS internal macro (refactoring)
+* Remove GC_bm_table and GC_ports (refactoring)
 * Remove GC_copyright symbol
 * Remove GC_mark_threads variable (refactoring)
 * Remove GC_min/max() and simplify heap bounds update in expand_hp_inner
+* Remove GC_save/print_callers duplicate declaration (refactoring)
 * Remove GC_world_is_stopped variable (refactoring)
 * Remove IF_IA64 macro in pthread_stop_world (refactoring)
+* Remove LOGWL, BYTES_PER_WORD, MAXOBJWORDS and various unused CPP_x macros
+* Remove MAIN_THREAD flag in GC_thread (refactoring)
+* Remove MARK_BIT_PER_GRANULE macro (refactoring)
 * Remove STACK_GROWS_DOWN explicit definitions in gcconfig.h (refactoring)
+* Remove STACK_GROWS_DOWN macro usage (refactoring)
 * Remove Symbian makefile
 * Remove USED_HEAP_SIZE macro (refactoring)
-* Remove ancient OS2_MAKEFILE, PCR-Makefile, SMakefile.amiga
+* Remove ancient BSD-pkg-all build target from Makefile.direct
+* Remove ancient OS2_MAKEFILE
+* Remove ancient README.arm_cross
+* Remove checking for deprecated unsupported platforms (refactoring)
+* Remove code duplication in gcconfig.h for Hurd and in GC_free[_inner]
 * Remove comment from gc_cpp.h about bugs in ancient compilers
+* Remove commented out code in de_win
+* Remove de_win.h dependency on cord.h (refactoring)
 * Remove doc.am, and move gc.man to base folder (refactoring)
+* Remove dummy fields in GC_thread (refactoring)
 * Remove duplicate 'called once' check in GC_init_lib_bounds (refactoring)
+* Remove duplicate code with default ALIGNMENT macro definition (refactoring)
+* Remove duplicate documentation of GC_UNDERSCORE_STDCALL in configure
 * Remove duplication of random numbers generator formula (refactoring)
+* Remove empty default cases in configure (refactoring)
 * Remove extra parentheses in return statement (refactoring)
+* Remove extra space after sizeof (reformatting)
+* Remove extra variable and rename argument of GC_new_hblk (refactoring)
+* Remove fatal error about unsupported HP/UX 10 threads in CMake script
+* Remove goto statements in GC_generic_malloc_many (refactoring)
+* Remove implicit GC initialization by GC_set_warn_proc on Win32
+* Remove internal signed_word type (refactoring)
+* Remove main_altstack group of static variables (refactoring)
 * Remove main_pthread_id variable (refactoring)
 * Remove msvc_dbg.h file (refactoring)
+* Remove no-op GC_push_regs (refactoring)
+* Remove obj_map.c file (refactoring)
 * Remove obsolete AC_PROG_LIBTOOL in configure.ac (refactoring)
+* Remove oom_fn internal type from cord source (refactoring)
+* Remove outdated README.uts file (documentation)
+* Remove outdated comment about MS Tools in README
+* Remove outdated info from README about Linux/m68k bug
+* Remove outdated note of GlobalAlloc+unmapping compatibility from README
+* Remove private [LOG_]MAX_MARK_PROCS macros (refactoring)
 * Remove private pthread_stop_world.h and darwin_stop_world.h (refactoring)
 * Remove redundant 'private' prefix in include directives in include/private
 * Remove redundant GC_ATTR_UNUSED for GC_mark_and_push
 * Remove redundant HOST_TIZEN macro check for SEARCH_FOR_DATA_START
+* Remove redundant Linux/SPARC checks (refactoring)
+* Remove redundant check a predefined macro of BCC (refactoring)
+* Remove redundant goto in GC_is_visible (refactoring)
+* Remove redundant includes from tools and disclaim tests (refactoring)
+* Remove redundant parentheses around dereference operators (refactoring)
+* Remove redundant pointer casts to void pointer (refactoring)
+* Remove sbrk usage in redirect malloc needed for ancient Solaris/i686
 * Remove specific DATASTART definition for ancient OpenBSD/m68k
+* Remove strange ALIGNMENT in unsupported Win32/ia64 configuration
+* Remove support of SEPARATE_GLOBALS macro
+* Remove support of deprecated GC_NO_BLACKLIST_WARNING environment variable
 * Remove thread_blocked field in GC_thread (refactoring)
 * Remove trailing dot in WARN messages
+* Remove unneeded cast to word in GC_PUSH_ONE_HEAP/STACK (refactoring)
+* Remove unneeded casts in GC_PUSH_ALL_SYM (refactoring)
+* Remove unneeded exec() from if_not_there utility
+* Remove unneeded n_blocks local variable in malloc.c and reclaim.c
+* Remove unneeded pointer casts of HDR() argument (refactoring)
+* Remove unprefixed GRANULE_BYTES, TINY_FREELISTS, WORDSZ macros
 * Remove unreachable code in GC_lookup_pthread (refactoring)
+* Remove unused DCL_LOCK_STATE (refactoring)
+* Remove use of emscripten_scan_stack (refactoring)
+* Remove volatile qualifier for GC_dirty_pages except for MPROTECT_VDB
 * Remove volatile qualifier for GC_threads (pthreads)
+* Remove warning about ancient NetBSD 1.x in configure and cmake scripts
+* Remove warning at GC_init about USE_PROC_FOR_LIBRARIES and Linux threads
+* Remove workaround for Solaris 2.5 after migration to new structured procfs
+* Rename 'finalization model' to 'finalization type' in disclaim_bench
+* Rename CHECK_GC_LIB_VERSION to CHECK_PACKAGE_VERSION in gctest
+* Rename CMake BUILD_SHARED_LIBS option to GC_BUILD_SHARED_LIBS
+* Rename CYGWIN32 internal macro to CYGWIN (refactoring)
+* Rename GC_FreeBSDGetDataStart to GC_SysVGetDataStart (refactoring)
 * Rename GC_[inner_]start_routine to match that for Win32 (refactoring)
+* Rename GC_enclosing_mapping to GC_enclosing_writable_mapping (refactoring)
 * Rename MAP_LEN internal macro to OBJ_MAP_LEN (refactoring)
+* Rename MARK_BITS_SZ internal macro to HB_MARKS_SZ (refactoring)
 * Rename README.QUICK to LICENSE and install it by default
 * Rename README.rs6000 to README.aix
+* Rename ROUNDED_UP_GRANULES macro to ALLOC_REQUEST_GRANS (refactoring)
+* Rename doc folder to docs
+* Rename mark_stack_ptr argument to mark_stack_top globally (refactoring)
+* Rename p argument to base in dbg_mlc.c/h (refactoring)
+* Rename platform-specific GC_*_get_mem to GC_get_mem (refactoring)
+* Rename private identifiers spotted by cspell tool (refactoring)
+* Rename size argument in GC_build_fl (refactoring)
 * Rename stack[_size] in GC_Thread_Rep and GC_register_altstack (refactoring)
+* Rename static GC_*_main_stack_base functions to os_main_stackbottom
+* Rename table argument of GC_grow_table (refactoring)
 * Rename thread_args and GC_main_thread in win32_threads.c (refactoring)
+* Rename x_VERSION_PROP variables to LIBx_SHARED_VERSION in CMake script
 * Reorder macro definitions for rare architectures in gcconfig.h
+* Replace 0 to NULL for pointer comparisons (refactoring)
+* Replace C style comments to C++ ones in gc_allocator.h
 * Replace C-style casts in C++ headers and cpptest (refactoring)
+* Replace EXPECT internal macro to LIKELY/UNLIKELY (refactoring)
 * Replace GC_MARK_FO macro with inline functions (refactoring)
+* Replace NO_UNIX_GET_MEM internal macro to NEED_UNIX_GET_MEM one
+* Replace SN_TARGET_ORBIS to GC_NO_TYPES/PLATFORM_THREADS (refactoring)
+* Replace abort to assertion in GC_do_parallel_mark (refactoring)
+* Replace build_tests to standard BUILD_TESTING option (CMake)
 * Replace comments about GC is held or not with relevant assertions
+* Replace data pointer 0 to NULL in libgc .c files (refactoring)
+* Replace disable_gc_debug build scripts option to enable_gc_dump
+* Replace hard-coded 0x80000000 to SIGNB for pointer-sized values
 * Replace init_netbsd_elf with init_linux_data_start on NetBSD (refactoring)
 * Replace obsolete AC_TRY_COMPILE/LINK/RUN in configure.ac (refactoring)
+* Replace some words in comments, documentation that are unknown to cspell
 * Replace target names with '$@' in Makefile.direct (refactoring)
+* Report 'none' if no machine-dependent code-to-use detected in configure
+* Report OS/arch info by gctest
+* Report warning by configure if both shared and static libs are requested
+* Require to specify CPP_WORDSZ in gcconfig.h for each supported arch
+* Reset GC_max_root_size value by GC_win32_free_heap
+* Restore GC_interrupt_finalizers on return from GC_finalize_all
 * Return free memory to OS explicitly before getting new memory from OS
 * Roundup size passed to GC_expand_hp
+* Set name of GC marker threads on OpenBSD
+* Simplify USE_GLOBAL_ALLOC-specific code for GWW_VDB in gcconfig.h
+* Simplify code of GC_allochblk_nth (refactoring)
 * Simplify code to define USE_x_SPECIFIC macros in thread_local_alloc.h
+* Simplify condition in NO_GETCONTEXT definition (refactoring)
+* Simplify condition of USE_BUS/SEGV_SIGACT definitions (refactoring)
+* Simplify dyn_load.c by defining UNIX_GENERIC_DYNAMIC_LOADING macro
 * Simplify expression to clear extra bits in add_ext_descriptor (refactoring)
 * Simplify gcconfig code to define IRIX5 and ULTRIX on mips (refactoring)
+* Simplify loop in GC_enough_large_bytes_left (refactoring)
+* Simplify test_basics() and test_extras() in cordtest (refactoring)
+* Specify GC_CALLBACK calling conventions for GC_mark_proc
+* Specify all functions that save stack pointer as no-inline
+* Specify all public headers without path prefix in documentation
+* Specify error result in every sem_*() of darwin_semaphore.h as unlikely
 * Specify that error conditions are unlikely to be true in threads code
 * Specify that internal allocations failure is unlikely (refactoring)
 * Specify that out-of-memory is unlikely in typed alloc and make descriptor
+* Specify that the case of allocation fail in GC_*_get_mem() is unlikely
+* Start 'postfix' comments with a left angle bracket
 * State explicitly that license is MIT-style
 * Support 32-bit mode on E2K
 * Support CFLAGS_EXTRA in rare build scripts (NT/WCC_MAKEFILE, digimars.mak)
+* Support CHERI processor extension
+* Support Cosmo target (Cosmopolitan Libc)
+* Support Embox/x86 (single-threaded)
+* Support GC_memalign with alignments greater than HBLKSIZE
+* Support KOS/arm64 (KasperskyOS)
+* Support Linux/sw_64 (sunway-linux)
+* Support QNX on arm[64] and x86[_64]
 * Support ThreadSanitizer (GCC)
+* Support build by CMake on SPARC
+* Support building with Zig
 * Support client stop function properly in maybe_gc and collect_a_little
 * Support disable_single_obj_compilation option in cmake script
+* Support incremental collection on NetBSD and multi-threaded FreeBSD
 * Support malloc redirection on E2K
+* Support no-OS RISC-V and RISC-V ILP32 ABI (rv64ilp32)
+* Support pointer mask/shift set at runtime
+* Support saving procedure stack at an offset on E2K (multi-threaded only)
+* Support visionOS simulator
+* Support wasm32-wasi target
+* Suppress a data race report in debug-related GC_n_set_marks
 * Test garbage collection from a deep recursion in gctest
 * Test manual self-suspend in gctest
 * Test realloc() in leaktest
+* Test that CORD_oom_fn variable could be set from cordtest
 * Test world stop while other thread in deep recursion in gctest (pthreads)
 * Treat GC_arrays as a part of internal memory when printing its size
 * Treat warnings as errors in C++ code if configure --enable-werror
+* Treat zero requested size in GC_malloc_many same as that in GC_malloc
 * Try find libatomic_ops installed by cmake if with_libatomic_ops (CMake)
+* Turn on MAKE_BACK_GRAPH for all Linux architectures in cmake and configure
+* Turn on incremental GC in gctest for non-Linux USE_PROC_FOR_LIBRARIES
+* Undefine PUSHn macros after use in win32_threads.c (refactoring)
+* Undefine USE_MUNMAP explicitly for ancient DOS4GW/NEXT/NONSTOP/OS2/RTEMS
+* Uniform usage of IS_FORWARDING_ADDR_OR_NIL() and FORWARDED_ADDR()
+* Uniform use of GC_lookup_by_pthread in GC_pthread_join/detach (refactoring)
+* Uniformly name Linux/i686 and Linux/x86_64 in documentation
 * Unify GC_Thread_Rep and thread id type in win32_threads.c (refactoring)
 * Unify GC_[mark_]lock_holder variable definition (refactoring)
+* Unify architecture naming in MACH_TYPE (refactoring)
+* Unify comments about the allocator lock (documentation)
+* Update comment in gcconfig.h about setting GC_stackbottom by client
+* Update information and better describe call stack saving support
 * Update next_random_no state using AO primitive
+* Update prpageheader/prasmap types definition to match that of Solaris 11
+* Update time statistics about stopped marking even if abandoned
+* Update/reformat list of supported arch-OS configurations in gcconfig.h
+* Use 'sizeof variable' when clearing GC_root_index (refactoring)
 * Use AO primitive in GC_noop1 instead of no_sanitize attribute
 * Use AO primitives in GC_RAND_NEXT instead of no_sanitize attribute
-* Use EXPECT() in checks of MAIN_THREAD bit (refactoring)
+* Use AO_t type for hb_marks, hb_sz, hb_descr fields (refactoring)
+* Use AS_HELP_STRING consistently for AC_ARG_WITH in configure (refactoring)
+* Use BZERO in GC_save_callers (refactoring)
+* Use BZERO in GC_update_check_page (refactoring)
+* Use BZERO() to clear jmp_buf variable in GC_with_callee_saves_pushed
+* Use GC_HIDE_NZ_POINTER() for hiding ci_arg value in GC_save_callers
+* Use GC_debug_generic_or_special_malloc in GC_debug_realloc (refactoring)
+* Use GC_delete_thread instead of GC_delete_gc_thread_no_free (refactoring)
 * Use GC_printf in cpptest consistently (refactoring)
+* Use IS_PTRFREE() consistently (refactoring)
+* Use LIKELY in GC_add_to_heap, GC_lookup_thread, GC_lookup_by_pthread
+* Use LIKELY in checks of MAIN_THREAD bit (refactoring)
+* Use __typeof__ in GC_PTR_ADD and similar if MS Clang
+* Use a dedicated integer type to hold function pointers (refactoring)
+* Use a macro internally to designate Cygwin and MSWin/WinCE (refactoring)
+* Use a macro internally to designate Free/Net/OpenBSD (refactoring)
+* Use atomic_ops_sysdeps.S by configure on any SPARC with non-GCC compiler
 * Use cast to void instead of the attribute to indicate unused arguments
+* Use clock_gettime() on Haiku
 * Use consistent variables naming in typd_mlc.c (refactoring)
+* Use distinct MACH_TYPE for WebAssembly (refactoring)
+* Use free_internal() from GC_debug_free[_inner] (refactoring)
+* Use hdr identifier only for the type (refactoring)
+* Use hexadecimal format for logging of traced pointer descriptor
 * Use inline keyword in GC_INLINE (bcc)
+* Use lb, lg and k argument names uniformly (refactoring)
 * Use modHBLKSZ where possible (refactoring)
+* Use named constants for GC_mark_mutex_state on Win32 (refactoring)
+* Use pointer to GC_NT_TIB instead of PNT_TIB in win32_threads.c
+* Use ptr_t instead of word internally where appropriate (refactoring)
 * Use register_my_thread_inner to add initial thread in pthread_support.c
+* Use semantic version instead of libtool version-info in build scripts
+* Use short argument name in GC_get/set_bit public macro (refactoring)
+* Use signed_word instead of ptrdiff_t for pointers delta (refactoring)
 * Use single-argument suspend_handler for E2K, HP_PA, IA64, M68K
+* Use single-threaded logic in GC_is_visible if no threads created
+* Use size_t in GC_repeat_read, GC_get_file_len and generic GC_write
+* Use size_t instead of int where applicable in allchblk.c (refactoring)
+* Use unsigned32 type for all internal 32-bit variables and literals
 * Warn if heap has grown while GC was disabled
+* Workaround 'C-style casting' cppcheck warning in cpptest
+* Workaround 'GC_arrays._static_roots[] accessed out of bounds' cppcheck FP
+* Workaround 'GC_parallel_mark_disabled is always false' cppcheck FP
 * Workaround 'TEXT is unknown macro' cppcheck FP warning
+* Workaround 'address of a symbol cannot be null' cppcheck FP
+* Workaround 'casting unsigned e->e_phnum to wider int type' code defect FP
+* Workaround 'condition !setup_header() is always false' cppcheck FP
+* Workaround 'condition 0!=back_ptr is always true' cppcheck FP
+* Workaround 'condition weakmap_trylock()!=0' is always false' cppcheck FP
 * Workaround 'data access w/o lock' code defect FP in GC_incr_bytes_freed
+* Workaround 'dereference after comparison to null' FP defect in GC_finalize
+* Workaround 'if condition is same as previous if condition' cppcheck FP
+* Workaround 'integer overflow occurs in GC_make_descriptor' code defect FP
+* Workaround 'null ptr dereference' cppcheck FP in remove_all_threads_but_me
+* Workaround 'out-of-bounds access' code defect FP in GC_allochblk_nth
+* Workaround 'parameter can be declared as pointer to const' cppcheck FP
 * Workaround 'returning pointer to local variable base' cppcheck FP in misc
+* Workaround 'scope of sz can be reduced' cppcheck warning in GC_n_set_marks
+* Workaround 'signed GC_parallel cast to bigger unsigned' code defect FP
+* Workaround 'struct member link_map::l_name is never used' cppcheck warning
+* Workaround 'tainted e_phnum use as loop bound' static analysis tool warning
 * Workaround 'total_time<0 is always false' cppcheck FP warning
+* Workaround 'uninitialized variable bs_lo' cppcheck FP (E2K)
+* Workaround 'uninitialized variable pos.cur_pos' cppcheck FP in cord files
+* Workaround 'uninitialized variable sp' cppcheck FP in setjmp_t.c
+* Workaround 'unsigned int underflow' code defect FP in GC_clear_fl_marks
+* Workaround 'use of uninitialized p[i]' gcc analyzer FP in leaktest
+* Workaround an integer overflow code defect in GC_make_descriptor
+* Workaround integer overflow code defect FP in GC_write, GC_repeat_read
+* Workaround unsupported 'X' asm constraint in tcc
 
 
-== [8.2.4] (not released yet) ==
+== [8.2.12] 2026-02-05 ==
+
+* Do not prevent shared builds on OpenBSD/alpha
+* Eliminate 'argument unused' gcc warning in push_all_stack_partially_eager
+* Eliminate 'assign long to void*' gcc warning in get_stack_base on Serenity
+* Eliminate 'format expects argument of type' gcc warnings in dump_meminfo
+* Eliminate 'GC_push_all_stack not used' gcc warning if fix-up pointers
+* Eliminate 'GC_remove_roots_subregion not used' gcc warning on Solaris
+* Eliminate 'unused parameter' clang warnings in GC_darwin_sigbus
+* Fix 'KERN_PROTECTION_FAILURE while world is stopped' error on MacOS X
+* Fix 'MA_FETCHOP undeclared' gcc error if USE_PROC_FOR_LIBRARIES on Solaris
+* Fix 'PIOCNMAP undeclared' gcc error if USE_PROC_FOR_LIBRARIES on Solaris
+* Fix 'reserved' argument handling in GC_DllMain
+* Fix 'undefined errno' compiler error in strdup/strndup on WinCE
+* Fix a cycle in NORMAL freelist if malloc is redirected on Linux
+* Fix assertion in GC_wait_for_reclaim if DllMain-based thread registration
+* Fix code defect of LOCK/UNLOCK in separate 'if' in GC_generic_malloc_many
+* Fix missing new-line in help message of console variant of cord/de
+* Fix race in DllMain by deferring delete_thread call to GC_start_world
+* Fix redirected 'free' for callers from libdl/libpthread if IGNORE_FREE
+* Fix reliance on glibc-specific '__data_start' for some Linux platforms
+* Fix shared library build on MinGW if disable_single_obj_compilation
+* Fix SIGSEGV during pthread_setname_np if redirect malloc on FreeBSD
+* Fix SIGSEGV if pthread_detach is called before collector initialization
+* Fix SIGSEGV in remove_all_threads_but_me if fork from unregistered thread
+* Fix typos (about getcontext) in printed message in setjmp_test
+* Fix various typos in comments and documentation
+* Prevent collection if fork from an unregistered thread
+* Refine USE_PROC_FOR_LIBRARIES macro documentation for Solaris
+* Remove unneeded '__MINGW_EXCPT_DEFINE_PSDK' macro define for mingw32
+* Remove unused GC_VERSION in configure
+* Remove unused redefinition of GC_free in gctest
+* Revert 'Avoid abort on ResumeThread failure if DllMain closes thread'
+* Revert 'Fix GC_suspend abort when the thread is deleted by DllMain'
+* Turn on pthread_atfork usage on Hurd
+* Workaround locals not pushed in sanitized binaries by disabling fake stacks
+
+
+== [8.2.10] 2025-10-18 ==
+
+* Add missing test_cpp dependency on gc_allocator.h in build scripts
+* Add Serenity OS to list of platforms with POSIX threads in configure
+* Avoid abort on ResumeThread failure if Win32 DllMain closes thread handle
+* Avoid code duplication in GC_dyld_image_add/remove on Darwin
+* Do not define GC_SysVGetDataStart on AIX
+* Do not produce '-lpthread' by threadlibs on Tru64/OSF1
+* Do not search for data start using GC_find_limit on Haiku
+* Do not use deprecated _dyld_bind_fully_image_containing_address (Darwin)
+* Do not use deprecated get_etext and get_end on Darwin
+* Do not use deprecated getsectbynamefromheader_64 (Darwin)
+* Duplicate abort message in system app crash dialog on Haiku
+* Eliminate 'allocating insufficient size 0 for char` gcc warning in gctest
+* Eliminate 'compare signed/unsigned in check_finalizer_nested' bcc warning
+* Eliminate 'conversion from void* to ptr_t' g++ warning in PS_ALLOCA_BUF
+* Eliminate 'int-to-ptr cast' gcc warning in GC_push_all_stacks on Solaris
+* Eliminate 'int-to-ptr cast' gcc warning in GC_restart_all on OpenBSD
+* Eliminate 'int-to-ptr cast' gcc warnings in DEBUG_THREADS code
+* Eliminate 'message number 726 is invalid' wcc warning
+* Eliminate 'unused parameter fd' gcc warning in NOSYS GC_write
+* Eliminate 'value exceeds maximum obj size' gcc warning in hugetest on x32
+* Ensure no GC_proc_buf overrun on Solaris
+* Export CMake libraries with aliases
+* Fix 'cannot implement AO_compare_and_swap_full' error by wcc in tests
+* Fix 'cannot locate assembly file' bcc32 error in CMake script
+* Fix 'conflicting types for sbrk' gcc error on Solaris if redirect malloc
+* Fix 'missing GNU-stack section in atomic_ops_sysdeps' ld warning
+* Fix 'symbol undefined _snprintf' dmc linker error in cordtest
+* Fix 'undefined STACKBOTTOM' preprocessor error for no-OS PowerPC target
+* Fix 'undefined symbol GC_arrays` in tools on Solaris
+* Fix 'undefined symbol sbrk' linker error on FreeBSD
+* Fix all broken URLs in documentation (as of Nov 2024)
+* Fix assertion violation about GC_mark_lock_holder in fork_child_proc
+* Fix blocked signals in fork_prepare_proc on HP/UX
+* Fix cast of struct-based pthread_t to void pointer on Win32
+* Fix code blocks formatting in .md files
+* Fix compilation error regarding locks initialization in GC_init on HP_PA
+* Fix CPP_WORDSZ for LoongArch
+* Fix deprecation warning about support of CMake older than v3.10
+* Fix extraneous '#' symbol before comment near USE_WINALLOC for Cygwin
+* Fix GC_GRANULE_BYTES for SPARC V9
+* Fix GC_suspend abort when the thread is deleted by DllMain
+* Fix GC_threads alignment caused by 1-byte global AO_TS_t variables (wcc)
+* Fix GETPAGESIZE and USE_M[UN]MAP for Nintendo Switch
+* Fix getting memory from OS on Haiku
+* Fix I_HOLD_LOCK assertion violation in child process
+* Fix mark lock in child process after fork
+* Fix missing export for Symbian-specific GC_init_global_static_roots
+* Fix missing parentheses in SIG_THR_RESTART macro definition
+* Fix print_heap_obj call with the lock held in backgraph add_edge
+* Fix pthread id stored in GC_threads of child process
+* Fix pthread id stored in key thread_specific_data of child process
+* Fix pthread_sigmask result checking in GC_start_mark_threads_inner
+* Fix reading async proc maps when GC is single-threaded but process is not
+* Fix rounding up in STACKBOTTOM for OSF1
+* Fix stack base detection on Haiku by using pthread_getattr_np()
+* Fix stack direction detection in setjmp_t on E2K
+* Fix symbols alignment checking for CRIS and M68K
+* Fix undefined reference to GC_objfreelist and GC_bytes_allocd
+* Fix usage of new structured procfs interface on Solaris
+* Fix various typos in comments and documentation
+* Force use of spin locks to improve performance on Haiku
+* Grow GC_proc_buf to required size in GC_proc_read_dirty instead of WARN
+* Handle sparc-sun-solaris3 (SunOS6) in configure to use sparc_mach_dep.S
+* Initial support of Serenity OS on x86[_64]
+* Refine comment in fork_child_proc() about GC_allocate_ml attribute
+* Refine description of 'more background' links in Overview document
+* Remove always-false check if C++ allocator.allocate returns null in test
+* Remove comment about limited support of memory unmapping
+* Remove improper comment about returned value of CORD_extend_path
+* Remove outdated comment about 'make distcheck' from Makefile.am
+* Support RISC-V ILP32 ABI (rv64ilp32)
+* Suppress 'missing return value' wcc warning for AO asm primitives
+* Suppress 'unreachable code' wcc warnings in win32 threads ASSERT (CMake)
+* Turn off thread suspend/resume API support explicitly
+* Update libatomic_ops repo URL in README after repo transfer
+* Update URLs in documentation after repo transfer to bdwgc organization
+* Workaround '__stdcall__ ignored for this target' clang warning on Cygwin64
+* Workaround 'array index 4096 is above bounds' gcc warning in malloc_kind
+* Workaround 'REFERENCED_DYNAMICALLY flag' linker error on macOS 15.4
+* Workaround incremental collection fails on Haiku
+* Workaround tests crash if mprotect-based VDB is manually selected (bcc)
+* Workaround undefined GC_ptr_store_and_dirty MinGW error in Makefile.direct
+* Workaround vpush/vpop instructions generation for non-FPU ARMv5 target
+
+
+== [8.2.8] 2024-09-08 ==
+
+* Allow GC_size() argument to be null
+* Disable backtrace saving at garbage collections if DONT_SAVE_TO_LAST_STACK
+* Eliminate 'cast signed to bigger unsigned' CSA warnings in GC_find_limit
+* Eliminate 'x might be clobbered by longjmp' gcc warning in setjmp_t.c
+* Fix 'un-mprotect vdb failed' abort with out-of-memory reason on Linux
+* Fix ADD_CALL_CHAIN() placement to follow GC_store_debug_info_inner call
+* Fix GC_debug_realloc to support custom kind
+* Fix GC_is_visible for case of arg pointing exactly to object upper bound
+* Fix GC_print_trace_inner to print the last element of the circular buffer
+* Fix cordtst2.tmp file deletion in cordtest on Windows
+* Fix double lock in GC_malloc called from backtrace()
+* Fix handling of page-unaligned boundaries in soft_set_grungy_pages
+* Fix heap blocks size computation by GC_get_memory_use
+* Fix indent of a closing curly braces in GC_apply_to_all_blocks
+* Fix infinite resend lost signals if a thread is restarted by SIGQUIT
+* Fix null pointer dereference in GC_is_visible if type_descr is null
+* Fix per_object_helper() after changing hb_sz units
+* Fix pointer relational comparison in GC_do_enumerate_reachable_objects
+* Fix poor thread-local allocation performance because of double EXTRA_BYTES
+* Fix potential GC_add_roots_inner call with an overflowed pointer (Win32)
+* Fix potential address overflow in GC_add_to_heap
+* Fix potential buffer overrun during read in GC_text_mapping
+* Fix various typos in comments
+* Prevent GC_noop_sink from scanning by the collector
+* Prevent redirected malloc call from a garbage collection routine
+* Redirect malloc_usable_size() in leak_detector.h
+* Remove redundant dirty/reachable_here calls in GC_malloc_explicitly_typed
+* Update and fix diagrams describing the tree structure for pointer lookups
+* Use atomic store to set GC_first_nonempty in GC_do_parallel_mark
+* Use atomic store to set entry id and update cache_ptr in slow_getspecific
+* Workaround '.obj file not found' error reported by watcom wlib
+
+
+== [8.2.6] 2024-02-04 ==
+
+* Avoid unexpected heap growth in gctest for the case of VERY_SMALL_CONFIG
+* Change gc.man to include gc/gc.h
+* Check for out-of-memory on every memory allocation in tests
+* Do not compile pthread_start.c on Cygwin even if build shared libs (CMake)
+* Eliminate 'alloc_small declared but unused' gcc warning in gctest
+* Eliminate 'make_key is defined but unused' gcc warning in threadkeytest
+* Eliminate 'old_segv_handler is defined but unused' gcc warning on OpenBSD
+* Eliminate 'rand() may return deterministic values' warning
+* Eliminate 'unused parameter' compiler warnings reported by MS clang
+* Eliminate 'unused parameter' gcc warning in free() if IGNORE_FREE
+* Eliminate 'unused value' gcc warnings in init_global_static_roots (Symbian)
+* Eliminate GCC warning of unsafe __builtin_return_address(1) in Cmake script
+* Eliminate compiler warning of missing cast in LONG_MULT after shift
+* Eliminate warning of unused expression result in GC_FreeBSDGetDataStart
+* Ensure _GNU_SOURCE is defined if HAVE_DLADDR is defined by configure
+* Fix 'g++ not found' error on OpenBSD (Makefile.direct)
+* Fix 'implicit declaration of function pthread_atfork' gcc error on MinGW
+* Fix 'implicit declaration of function sbrk' gcc error on Symbian
+* Fix 'implicit declaration of iscntrl()' warning in cord/de_win (MinGW)
+* Fix 'info' buffer potential overrun in GC_save_callers
+* Fix 'l-value specifies const object' MSVC error in GC_push_many_regs
+* Fix 'linker input unused' error inside check_c_compiler_flag (CMake)
+* Fix 'missing binary operator before token' gcc error in gcconfig.h
+* Fix 'missing sysconf() prototype' gcc error in setjmp_t tool (OpenBSD)
+* Fix 'sigset_t undeclared' MS VC error if pthreads-w32 is used
+* Fix 'undefined reference' linker errors if shared build on OpenBSD (CMake)
+* Fix 'unused GC_set_and_save_fault_handler' warning on OS X
+* Fix GC_push_stack_for() to push also Xmm registers on Windows/x64
+* Fix GC_set_handle_fork(1) on Darwin when MPROTECT_VDB but no threads
+* Fix MACH_TYPE macro redefinition on Symbian/arm
+* Fix SVR4 macro definition order
+* Fix asm constraint in LONG_MULT for gcc/x86
+* Fix assertion violation in GC_get_maps on Linux if malloc redirection
+* Fix back graph and checksums support in WCC_MAKEFILE
+* Fix bitwise negation and rounding direction in setjmp_t tool
+* Fix checksums GC_record_fault invocation on Darwin
+* Fix closing bracket placement for case statement in configure
+* Fix deprecation warning about support of CMake older than v3.5
+* Fix extra 'extern C' for include signal.h in gcconfig.h
+* Fix getcontext() detection by CMake on OpenBSD
+* Fix handling of GC_gc_no counter wrap in GC_clear_stack
+* Fix handling of GC_gc_no counter wrap in GC_notify_or_invoke_finalizers
+* Fix indent of a closing curly brace in GC_forward_exception
+* Fix lock assertion violation in GC_try_to_collect_inner on OS X
+* Fix missing GC_pthread_sigmask on FreeBSD and NetBSD
+* Fix missing _setjmp() on djgpp
+* Fix missing atomic barriers in CORD_from_file_lazy
+* Fix missing outermost parentheses in CORD_pos_cur_char_addr and hugetest
+* Fix missing redirect and implementation of pthread_sigmask() on OpenBSD
+* Fix missing type widening before left shift in GC_MAKE_PROC
+* Fix misspelled GC_HEADERS_H macro in gc_priv.h
+* Fix null dereference in check_finalizer_nested if redirect malloc on Linux
+* Fix posix_memalign() to overwrite pointer storage only on success
+* Fix race in init_lib_bounds on Linux with glibc v2.34+ if redirect malloc
+* Fix skipped removal of page protection in case of address hash collision
+* Fix typos in comments
+* Fix undefined GC_real_pthread_sigmask if redirect malloc on OS X
+* Fix update of last_back_trace_gc_no if KEEP_BACK_PTRS is not defined
+* Handle GC_gc_no counter overflow properly in GC_print_trace
+* Include Darwin CoreFoundation.h only if 32-bit ARM
+* Make gc_allocator<void> members public
+* Re-enable incremental mode on OS X (arm64)
+* Remove .log and cordtest .tmp files by 'make clean' (Makefile.direct)
+* Remove a redundant check of HOST_ANDROID in gcconfig.h
+* Remove duplication of random numbers generator formula
+* Specify constexpr in GC allocators if C++20 or later
+* Support NetBSD/riscv64
+* Support non-msys MinGW build by CMake
+* Turn on handle fork by default on Darwin (multi-threaded only)
+* Use AO primitives in GC_RAND_NEXT instead of no_sanitize attribute
+* Workaround 'malloc inconsistent dll linkage' MS VC error in CMake script
+* Workaround MS Clang failure to compile de_win.rc
+* Workaround mark stack overflow in GC_push_finalizer_structures on MinGW
+
+
+== [8.2.4] 2023-05-26 ==
 
 * Abort with appropriate message if first call of mmap fails with EPERM
+* Adjust CORD_ec comment placement in ec.h
+* Adjust WoW64 workaround to work on UWP/WinRT
+* Adjust naming of Win32/64 and x86/64 words in comments and documentation
 * Avoid potential race between realloc and GC_block_was_dirty
+* Do not double-clear first two words of object in GC_generic_malloc
+* Do not mention FASTLOCK in comment
+* Do not mix debug and non-debug allocations in disclaim tests
+* Do not prohibit threaded builds with malloc redirection on non-Linux
+* Do not prohibit zero proc argument in GC_register_disclaim_proc
+* Eliminate '&array may not produce intended result' wcc warnings
 * Eliminate 'GC_unmap_end declared but unused' bcc warning in disclaim_bench
-* Eliminate 'cast signed to bigger unsigned' CSA warning in WARN calls
+* Eliminate 'ISO C++17 does not allow register specifier' gcc warning
+* Eliminate 'cast signed to bigger unsigned' CSA warning in WARNs, new_thread
+* Eliminate 'n obtained from untrusted source' code defect FP in test_cpp
+* Eliminate 'skipping config since MAXSIG/_NSIG is unknown' cppcheck FP
+* Eliminate data race FP between remove_protection and write_fault_handler
+* Eliminate data race FP reported in need_unreachable_finalization by TSan
+* Ensure 'new' system header is included by gc_cpp.h if GC_INCLUDE_NEW
+* Ensure GC_NO_PTHREAD_SIGMASK defined if no GC_pthread_sigmask prototype
+* Fix 'EMSCRIPTEN macro redefined' compile error
+* Fix 'ISO C90 forbids mixed decl and code' warning in SOFT_VDB dirty_init
 * Fix 'call to undeclared pthread_setname_np' errors in configure and cmake
+* Fix 'failed to create new win32 semaphore' Cygwin fatal error at fork
+* Fix 'operator new is missing throw(bad_alloc)' clang warning in gc_cpp.h
 * Fix 'overflow in conversion from word' g++ warning in GC_init
 * Fix 'unknown option --no-undefined' linker error in cmake script (OS X)
+* Fix 'unresolved _end' linker error when targeting Android bitcode
+* Fix CORD_next() indent inside loop in test_basics() of cordtest
+* Fix DCL_LOCK_STATE placement in GC_set_oom_fn
+* Fix GC_excl_table overrun on overflow in GC_exclude_static_roots
+* Fix GC_thread_is_registered for finished threads
+* Fix GC_unreachable_finalize_mark_proc to ensure its unique address
+* Fix GC_unregister_my_thread call before GC functions usage in gctest
 * Fix IRIX5 defined wrongly on FreeBSD/mips, WinCE/mips, Tandem S-Series
+* Fix allocated objects count increment in alloc8bytes of gctest
+* Fix alt-stack handling in GC_push_all_stacks if stack grows up
+* Fix comparisons to heap boundary in GC_get_back_ptr_info and GC_mark_from
 * Fix data race in GC_heapsize_at_forced_unmap variable
+* Fix description of client promise for IGNORE_OFF_PAGE allocated objects
 * Fix disabling of automatic dynamic libraries registration
 * Fix double initialization of main thread local free lists on Win32
+* Fix gccpp and gctba library names in gcinterface.md
+* Fix infinite loop in disable_gc_for_dlopen and GC_wait_for_gc_completion
+* Fix infinite wait in pthread_join/detach if thread already finished (Win32)
+* Fix joinable threads shutdown on NaCl
 * Fix loop condition over dll_thread_table in GC_lookup_pthread (Win32)
 * Fix missing GC_CALLBACK for GC_waitForSingleObjectInfinite
+* Fix missing extern C for __asan_default_options
 * Fix missing libalphagc.so dependency in Makefile.direct
 * Fix missing lock while updating GC_in_thread_creation in GC_exit_check
 * Fix missing recovery from faults in GC_mark_some on Win64 if MinGW
 * Fix missing result check of pthread_attr_getdetachstate in pthread_create
 * Fix mistyped function name in documentation of REDIRECT_REALLOC
 * Fix negative heap size values reported in WARN
-* Fix typos in comments of dll_thread_table and GC_Thread_Rep.dummy
+* Fix null pointer dereference in TRACE_TARGET
+* Fix of GC_bytes_allocd increment in GC_generic_malloc_inner
+* Fix overlapping region assertion in mark_some if malloc redirect on Linux
+* Fix potential SIGSEGV on out-of-memory in gctest
+* Fix signals delivery fail in find-leak mode if init from non-main thread
+* Fix stack top/bottom print order in GC_push_all_stacks if stack grows up
+* Fix store-and-dirty call in GC_CONS
+* Fix unregistering of thread created by intercepted pthread_create on NaCl
+* Fix unused GC_parse_version if no SOFT_VDB and no parallel mark on Linux
 * Fix use of unset errno after pthread_create/sigmask calls
+* Fix various typos in comments and documentation
+* Increment allocated objects count after GC_GCJ_MALLOC() in gctest
+* Invoke GC_oom_fn if GC_make_array_descriptor failed because of no memory
+* Make Emscripten Asyncify feature optional
+* Mention gctba library in README.cmake
+* Prevent 'function should return a value' BCC error in CMake script
+* Provide meaningful error message in case of Emscripten threaded build
+* Reduce local variable scope in resend_lost_signals_retry for cppcheck
+* Remove disable-warning options from WCC_MAKEFILE unrecognized by wcc v2.0
 * Remove false warning of missing libpthread.so on Linux
+* Remove redundant 'ifdef THREADS' around LOCK/UNLOCK in call_with_alloc_lock
 * Remove redundant GC_ATTR_UNUSED for GC_mark_and_push
+* Remove unused GC_old_sig_mask from gc_locks.h
 * Replace WARN in GC_mark_some wrapper back to GC_COND_LOG_PRINTF
+* Specify throw and noexcept for operator new/delete in gc_cpp.h for MS VC
+* Support Hurd/x86_64
+* Support client-defined stack pointer adjustment before thread stack push
+* Suppress 'unreachable code' wcc warning in I_HOLD_LOCK assertion (CMake)
+* Update autotools for release preparation (ac-2.71, am-1.16.5, m4-1.14.19)
+* Update dump function name in GC_DUMP_REGULARLY variable documentation
+* Use emscripten_stack_get_base instead of emscripten_scan_stack
+* Use sbrk() to get OS memory on Emscripten
+* Workaround 'writing into region of size 0' gcc warning in suspend_handler
+* Workaround CSA null pointer dereference FP in invalidate_map of cord/de
+* Workaround a malfunction of soft-dirty bits clearing on Power9
 
 
 == [8.2.2] 2022-08-26 ==
@@ -275,7 +1154,7 @@
 * Do not send signal to thread which is suspended manually
 * Do not use usleep between signals resend if ThreadSanitizer
 * Eliminate '-pedantic is not option that controls warnings' GCC-6.3 message
-* Eliminate '/GS can not protect parameters' MS VC warning in msvc_dbg
+* Eliminate '/GS cannot protect parameters' MS VC warning in msvc_dbg
 * Eliminate 'R_AARCH64_ABS64 used with TLS symbol' linker warning (clang)
 * Eliminate 'buffer overflow detected' FP error in realloc_test
 * Eliminate 'extension used' clang warning in sparc_mach_dep.S (configure)
@@ -606,14 +1485,97 @@
 * Workaround various cppcheck false positives
 
 
-== [8.0.10] (not released yet) ==
+== [8.0.18] 2026-02-04 ==
+
+* Eliminate 'GC_push_all_stack not used' gcc warning if fix-up pointers
+* Fix 'MA_FETCHOP undeclared' gcc error if USE_PROC_FOR_LIBRARIES on Solaris
+* Fix 'PIOCNMAP undeclared' gcc error if USE_PROC_FOR_LIBRARIES on Solaris
+
+Also, includes 7.6.26 changes
+
+
+== [8.0.16] 2025-10-17 ==
+
+* Add missing test_cpp dependency on gc_allocator.h in build scripts
+* Avoid abort on ResumeThread failure if Win32 DllMain closes thread handle
+* Do not define GC_SysVGetDataStart on AIX
+* Do not produce '-lpthread' by threadlibs on Tru64/OSF1
+* Eliminate 'allocating insufficient size 0 for char` gcc warning in gctest
+* Eliminate 'compare signed/unsigned in check_finalizer_nested' bcc warning
+* Eliminate 'int-to-ptr cast' gcc warning in GC_restart_all on OpenBSD
+* Eliminate 'int-to-ptr cast' gcc warnings in DEBUG_THREADS code
+* Eliminate 'unused parameter fd' gcc warning in NOSYS GC_write
+* Eliminate 'value exceeds maximum obj size' gcc warning in hugetest on x32
+* Eliminate 'writing into region of size 0' gcc warning in suspend_handler
+* Fix 'cannot implement AO_compare_and_swap_full' error by wcc in tests
+* Fix 'missing GNU-stack section in atomic_ops_sysdeps' ld warning
+* Fix 'symbol undefined _snprintf' dmc linker error in cordtest
+* Fix 'undefined STACKBOTTOM' preprocessor error for no-OS PowerPC target
+* Fix 'undefined symbol sbrk' linker error on FreeBSD
+* Fix blocked signals in fork_prepare_proc on HP/UX
+* Fix code blocks formatting in .md files
+* Fix GC_GRANULE_BYTES for SPARC V9
+* Fix GC_suspend abort when the thread is deleted by DllMain
+* Fix GETPAGESIZE and USE_M[UN]MAP for Nintendo Switch
+* Fix missing parentheses in SIG_THR_RESTART macro definition
+* Fix print_heap_obj call with the lock held in backgraph add_edge
+* Fix pthread id stored in GC_threads of child process
+* Fix pthread_sigmask result checking in GC_start_mark_threads_inner
+* Fix rounding up in STACKBOTTOM for OSF1
+* Fix symbols alignment checking for CRIS and M68K
+* Fix undefined reference to GC_objfreelist and GC_bytes_allocd
+* Fix usage of new structured procfs interface on Solaris
+* Fix various typos in comments and documentation
+* Refine comment in fork_child_proc() about GC_allocate_ml attribute
+* Remove always-false check if C++ allocator.allocate returns null in test
+* Remove comment about limited support of memory unmapping
+* Remove improper comment about returned value of CORD_extend_path
+* Remove outdated comment about 'make distcheck' from Makefile.am
+* Update libatomic_ops repo URL in README after repo transfer
+* Update URLs in documentation after repo transfer to bdwgc organization
+* Workaround '__stdcall__ ignored for this target' clang warning on Cygwin64
+* Workaround tests crash if mprotect-based VDB is manually selected (bcc)
+
+
+== [8.0.14] 2024-09-07 ==
+
+* Disable backtrace saving at garbage collections if DONT_SAVE_TO_LAST_STACK
+* Fix infinite resend lost signals if a thread is restarted by SIGQUIT
+
+Also, includes 7.6.22 changes
+
+
+== [8.0.12] 2024-02-04 ==
+
+* Eliminate 'make_key is defined but unused' gcc warning in threadkeytest
+* Ensure _GNU_SOURCE is defined if HAVE_DLADDR is defined by configure
+* Fix 'implicit declaration of function pthread_atfork' gcc error on MinGW
+* Fix 'missing binary operator before token' gcc error in gcconfig.h
+* Fix GC_set_handle_fork(1) on Darwin when MPROTECT_VDB but no threads
+* Fix checksums GC_record_fault invocation on Darwin
+* Fix extra 'extern C' for include signal.h in gcconfig.h
+
+Also, includes 7.6.20 changes
+
+
+== [8.0.10] 2023-05-26 ==
 
 * Abort with appropriate message if first call of mmap fails with EPERM
 * Avoid potential race between realloc and GC_block_was_dirty
+* Do not prohibit zero proc argument in GC_register_disclaim_proc
+* Eliminate '&array may not produce intended result' wcc warnings
+* Eliminate 'cast signed to bigger unsigned' CSA warning in GC_new_thread
+* Ensure 'new' system header is included by gc_cpp.h if GC_INCLUDE_NEW
 * Fix 'overflow in conversion from word' g++ warning in GC_init
+* Fix description of client promise for IGNORE_OFF_PAGE allocated objects
+* Fix infinite loop in disable_gc_for_dlopen and GC_wait_for_gc_completion
+* Fix missing extern C for __asan_default_options
+* Fix store-and-dirty call in GC_CONS
 * Fix typo in comment of GC_Thread_Rep.dummy
 * Fix use of unset errno after pthread_sigmask calls
+* Increment allocated objects count after GC_GCJ_MALLOC() in gctest
 * Remove redundant GC_ATTR_UNUSED for GC_mark_and_push
+* Workaround CSA null pointer dereference FP in invalidate_map of cord/de
 
 Also, includes 7.6.18 changes
 
@@ -1027,7 +1989,7 @@ Also, includes 7.6.18 changes
 * New API function (GC_dump_named) to produce named dumps
 * New API function (GC_is_incremental_mode)
 * New API function (get_expl_freed_bytes_since_gc)
-* New API function (get_size_map_at) to get content of size_map table
+* New API function (get_size_map_at) to get element of size_map table
 * New API to stop and start the GC world externally
 * New API to turn on manual VDB at runtime
 * New field (expl_freed_bytes_since_gc) in public prof_stats_s
@@ -1112,9 +2074,54 @@ Also, includes 7.6.18 changes
 * Workaround Thread Sanitizer (TSan) false positive warnings
 
 
-== [7.6.18] (not released yet) ==
+== [7.6.26] 2026-02-04 ==
+
+* Eliminate 'argument unused' gcc warning in push_all_stack_partially_eager
+* Fix GC_NO_THREADS_DISCOVERY macro check before definition
+* Fix redirected 'free' for callers from libdl/libpthread if IGNORE_FREE
+
+Also, includes 7.4.32 changes
+
+
+== [7.6.24] 2025-10-17 ==
+
+* Eliminate 'int-to-ptr cast' gcc warning in GC_restart_all on OpenBSD
+* Eliminate 'int-to-ptr cast' gcc warnings in DEBUG_THREADS code
+* Fix 'missing GNU-stack section in atomic_ops_sysdeps' ld warning
+* Fix pthread id stored in GC_threads of child process
+* Fix pthread_sigmask result checking in GC_start_mark_threads_inner
+* Remove always-false check if C++ allocator.allocate returns null in test
+* Update libatomic_ops repo URL in README after repo transfer
+
+Also, includes 7.4.30 changes
+
+
+== [7.6.22] 2024-09-07 ==
+
+* Eliminate 'cast signed to bigger unsigned' CSA warnings in GC_find_limit
+* Fix GC_debug_realloc to support custom kind
+* Fix heap blocks size computation by GC_get_memory_use
+* Fix pointer relational comparison in GC_do_enumerate_reachable_objects
+* Prevent GC_noop_sink from scanning by the collector
+
+Also, includes 7.4.28 changes
+
+
+== [7.6.20] 2024-02-03 ==
+
+* Eliminate compiler warning of missing cast in LONG_MULT after shift
+* Fix 'sigset_t undeclared' MS VC error if pthreads-w32 is used
+* Fix lock assertion violation in GC_try_to_collect_inner on OS X
+* Fix missing outermost parentheses in macro definitions in huge test
+* Fix undefined GC_real_pthread_sigmask if redirect malloc on OS X
+
+Also, includes 7.4.26 changes
+
+
+== [7.6.18] 2023-05-26 ==
 
 * Fix IRIX5 defined wrongly on FreeBSD/mips
+* Fix alt-stack handling in GC_push_all_stacks if stack grows up
 * Fix data race in GC_heapsize_at_forced_unmap variable
 
 Also, includes 7.4.24 changes
@@ -1680,10 +2687,105 @@ Also, includes 7.4.6 changes
 Also, includes 7.4.4 changes
 
 
-== [7.4.24] (not released yet) ==
+== [7.4.32] 2026-02-04 ==
 
+* Eliminate 'cast between incompatible func types' warnings for FARPROC vars
+* Eliminate 'format expects argument of type' gcc warnings in dump_meminfo
+* Eliminate 'GC_remove_roots_subregion not used' gcc warning on Solaris
+* Eliminate 'unused parameter' clang warnings in GC_darwin_sigbus
+* Eliminate 'unused variable i' gcc warning in GC_start_world (Windows)
+* Fix 'KERN_PROTECTION_FAILURE while world is stopped' error on MacOS X
+* Fix 'reserved' argument handling in GC_DllMain
+* Fix 'undefined errno' compiler error in strdup/strndup on WinCE
+* Fix a cycle in NORMAL freelist if malloc is redirected on Linux
+* Fix assertion in GC_wait_for_reclaim if DllMain-based thread registration
+* Fix missing new-line in help message of console variant of cord/de
+* Fix race in DllMain by deferring delete_thread call to GC_start_world
+* Fix SIGSEGV if pthread_detach is called before collector initialization
+* Fix typos (about getcontext) in printed message in setjmp_test
+* Fix various typos in comments and documentation
+* Prevent collection if fork from an unregistered thread
+* Refine USE_PROC_FOR_LIBRARIES macro documentation for Solaris
+* Remove unused GC_VERSION in configure
+* Remove unused redefinition of GC_free in gctest
+* Revert 'Avoid abort on ResumeThread failure if Win32 DllMain closes thread'
+* Revert 'Fix GC_suspend abort when the thread is deleted by DllMain'
+
+
+== [7.4.30] 2025-10-17 ==
+
+* Add missing test_cpp dependency on gc_allocator.h in build scripts
+* Allocate non-executable memory by default (CMake)
+* Avoid abort on ResumeThread failure if Win32 DllMain closes thread handle
+* Do not produce '-lpthread' by threadlibs on Tru64/OSF1
+* Eliminate 'allocating insufficient size 0 for char` gcc warning in gctest
+* Eliminate 'compare signed/unsigned in check_finalizer_nested' bcc warning
+* Eliminate 'unused parameter fd' gcc warning in NOSYS GC_write
+* Fix 'symbol undefined _snprintf' dmc linker error in cordtest
+* Fix 'undefined STACKBOTTOM' preprocessor error for no-OS PowerPC target
+* Fix 'undefined symbol sbrk' linker error on FreeBSD
+* Fix blocked signals in fork_prepare_proc on HP/UX
+* Fix CMake build on macOS Catalina
+* Fix GC_suspend abort when the thread is deleted by DllMain
+* Fix missing parentheses in SIG_THR_RESTART macro definition
+* Fix print_heap_obj call with the lock held in backgraph add_edge
+* Fix rounding up in STACKBOTTOM for OSF1
+* Fix symbols alignment checking for CRIS and M68K
+* Fix undefined reference to GC_objfreelist and GC_bytes_allocd
+* Fix various typos in comments and documentation
+* Remove improper comment about returned value of CORD_extend_path
+* Remove outdated comment about 'make distcheck' from Makefile.am
+* Update URLs in documentation after repo transfer to bdwgc organization
+* Workaround tests crash if mprotect-based VDB is manually selected (bcc)
+
+
+== [7.4.28] 2024-09-07 ==
+
+* Avoid gcc stringop-overflow warning for intended overflow in smashtest
+* Fix ADD_CALL_CHAIN() placement to follow GC_store_debug_info_inner call
+* Fix GC_is_visible for case of arg pointing exactly to object upper bound
+* Fix GC_print_trace_inner to print the last element of the circular buffer
+* Fix cordtst2.tmp file deletion in cordtest on Windows
+* Fix double lock in GC_malloc called from backtrace()
+* Fix indent of a closing curly braces in GC_apply_to_all_blocks
+* Fix null pointer dereference in GC_is_visible if type_descr is null
+* Fix per_object_helper() after changing hb_sz units
+* Fix poor thread-local allocation performance because of double EXTRA_BYTES
+* Fix potential GC_add_roots_inner call with an overflowed pointer (Win32)
+* Fix potential address overflow in GC_add_to_heap
+* Fix potential buffer overrun during read in GC_text_mapping
+* Fix typos in comments
+* Prevent redirected malloc call from a garbage collection routine
+* Remove redundant dirty/reachable_here calls in GC_malloc_explicitly_typed
+* Update and fix diagrams describing the tree structure for pointer lookups
+
+
+== [7.4.26] 2024-02-03 ==
+
+* Eliminate 'unused parameter' gcc warning in free() if IGNORE_FREE
+* Eliminate 'unused value' gcc warnings in init_global_static_roots (Symbian)
+* Fix 'implicit declaration of function sbrk' gcc error on Symbian
+* Fix 'unused GC_set_and_save_fault_handler' warning on OS X
+* Fix GC_push_stack_for() to push also Xmm registers on Windows/x64
+* Fix MACH_TYPE macro redefinition on Symbian/arm
+* Fix missing GC_pthread_sigmask on FreeBSD and NetBSD
+* Fix missing redirect and implementation of pthread_sigmask() on OpenBSD
+
+Also, includes 7.2r changes.
+
+
+== [7.4.24] 2023-05-25 ==
+
+* Adjust CORD_ec comment placement in ec.h
+* Do not mix debug and non-debug allocations in disclaim tests
 * Eliminate 'cast signed to bigger unsigned' CSA warning in WARN calls
+* Ensure GC_NO_PTHREAD_SIGMASK defined if no GC_pthread_sigmask prototype
+* Fix GC_thread_is_registered for finished threads
+* Fix GC_unregister_my_thread call before GC functions usage in gctest
 * Fix missing lock while updating GC_in_thread_creation in GC_exit_check
+* Fix null pointer dereference in TRACE_TARGET
+* Fix of GC_bytes_allocd increment in GC_generic_malloc_inner
+* Remove redundant 'ifdef THREADS' around LOCK/UNLOCK in call_with_alloc_lock
 
 Also, includes 7.2q changes.
 
@@ -1936,7 +3038,7 @@ Also, includes 7.2h changes
 * Fix data race in GC_init_explicit_typing
 * Fix gc.mak regarding msvc_dbg and test (MSVC)
 * Fix missing error handling of pthread_attr_init/getstacksize
-* Fix missing error handling of pthreads_mutex_init and cond_wait
+* Fix missing error handling of pthread_mutex_init and cond_wait
 * Fix missing numeric casts in cord
 * Fix potential left shift overflows in finalize.c (64-bit targets)
 * Fix pthreads-win32 name in comments and documentation
@@ -2232,18 +3334,127 @@ Also, includes 7.2e, 7.2d, 7.2c, 7.2b changes
 Also, includes 7.2 changes
 
 
-== [7.2q] (not released yet) ==
+== [7.2u] 2026-02-04 ==
 
+* Change cord function declaration style from K-R to ANSI C
+* Eliminate 'incompatible function pointer' warning in mark_some (MinGW/x86)
+* Fix 'incompatible pointer' compiler warning in GC_init_dyld (OS X 64-bit)
+* Fix 'KERN_PROTECTION_FAILURE while world is stopped' error on MacOS X
+* Fix 'reserved' argument handling in DllMain
+* Fix 'undefined errno' compiler error in strdup/strndup on WinCE
+* Fix a cycle in NORMAL freelist if malloc is redirected on Linux
+* Fix GC_push_stack_for() to push also Xmm registers on Windows/x64
+* Fix missing new-line in help message of console variant of cord/de
+* Fix race in DllMain by deferring delete_thread call to GC_start_world
+* Fix SIGSEGV if pthread_detach is called before collector initialization
+* Fix typos (about getcontext) in printed message in setjmp_test
+* Fix various typos in comments and documentation
+* Prevent collection if fork from an unregistered thread
+* Prevent GetThreadContext failure (Windows)
+* Refactoring of WoW64 workaround (Win32)
+* Refine USE_PROC_FOR_LIBRARIES macro documentation for Solaris
+* Remove dummy GC_noop call from code visible to Lint tool only
+* Remove part of DllMain-specific code which is always disabled (Windows)
+* Remove unused GC_VERSION in configure
+* Remove unused redefinition of GC_free in gctest
+* Replace var-args GC_noop with fixed-args one
+* Replace Win32 GC_delete_gc_thread with GC_delete_gc_thread_no_free
+* Use GC_noop1 instead of GC_noop in GC_pause and remove duplicate GC_noop1
+
+
+== [7.2t] 2025-10-17 ==
+
+* Add missing test_cpp dependency on gc_allocator.h in build scripts
+* Allocate non-executable memory by default (CMake)
+* Do not produce '-lpthread' by threadlibs on Tru64/OSF1
+* Fix 'symbol undefined _snprintf' dmc linker error in cordtest
+* Fix 'undefined STACKBOTTOM' preprocessor error for no-OS PowerPC target
+* Fix (enable) Cygwin-64 build
+* Fix blocked signals in fork_prepare_proc on HP/UX
+* Fix CMake build on macOS Catalina
+* Fix missing parentheses in SIG_THR_RESTART macro definition
+* Fix print_heap_obj call with the lock held in backgraph add_edge
+* Fix rounding up in STACKBOTTOM for OSF1
+* Fix symbols alignment checking for CRIS and M68K
+* Fix undefined reference to GC_objfreelist and GC_bytes_allocd
+* Fix various typos in comments and documentation
+* Remove improper comment about returned value of CORD_extend_path
+* Remove outdated comment about 'make distcheck' from Makefile.am
+* Update URLs in documentation after repo transfer to bdwgc organization
+* Workaround tests crash if mprotect-based VDB is manually selected (bcc)
+
+
+== [7.2s] 2024-09-06 ==
+
+* Avoid gcc stringop-overflow warning for intended overflow in smashtest
+* Eliminate 'type defaults to int in declaration' warning (REDIRECT_MALLOC)
+* Eliminate 'value exceeds maximum object size' GCC warning in huge_test
+* Eliminate warning and simplify expression in GC_init_explicit_typing
+* Fix 'GetVersion deprecated' compiler warning in os_dep (MS VC)
+* Fix 'value truncated' compiler warning in CORD_cat (MS VC)
+* Fix ADD_CALL_CHAIN() placement to follow GC_store_debug_info_inner call
+* Fix GC_is_visible for case of arg pointing exactly to object upper bound
+* Fix GC_jmp_buf multiple definition
+* Fix GC_print_trace_inner to print the last element of the circular buffer
+* Fix double lock in GC_malloc called from backtrace()
+* Fix indent of a closing curly braces in GC_apply_to_all_blocks
+* Fix null pointer dereference in GC_is_visible if type_descr is null
+* Fix per_object_helper() after changing hb_sz units
+* Fix poor thread-local allocation performance because of double EXTRA_BYTES
+* Fix potential GC_add_roots_inner call with an overflowed pointer (Win32)
+* Fix potential address overflow in GC_add_to_heap
+* Fix potential buffer overrun during read in GC_text_mapping
+* Fix typos in comments
+* Prevent compiler warnings regarding unused argument and printf in extra
+* Prevent redirected malloc call from a garbage collection routine
+* Remove barrett_diagram file duplicated by tree.html
+* Remove non-existing DISCARD_WORDS from GC data structure ASCII diagram
+* Resolve GCC warning in setjmp_t.c
+* Update and fix diagrams describing the tree structure for pointer lookups
+
+
+== [7.2r] 2024-02-03 ==
+
+* Fix 'g++ not found' error on OpenBSD (Makefile.direct)
+* Fix 'implicit declaration of iscntrl()' warning in cord/de_win (MinGW)
+* Fix 'info' buffer potential overrun in GC_save_callers
+* Fix 'missing sysconf() prototype' gcc error in setjmp_t tool (OpenBSD)
+* Fix SVR4 macro definition order
+* Fix asm constraint in LONG_MULT for gcc/x86
+* Fix assertion violation in GC_get_maps on Linux if malloc redirection
+* Fix bitwise negation and rounding direction in setjmp_t tool
+* Fix closing bracket placement for case statement in configure
+* Fix indent of a closing curly brace in GC_forward_exception
+* Fix missing outermost parentheses in CORD_pos_cur_char_addr
+* Fix missing type widening before left shift in GC_MAKE_PROC
+* Fix misspelled GC_HEADERS_H macro in gc_priv.h
+* Fix null dereference in check_finalizer_nested if redirect malloc on Linux
+* Fix posix_memalign() to overwrite pointer storage only on success
+* Fix skipped removal of page protection in case of address hash collision
+* Fix typos in comments
+* Fix update of last_back_trace_gc_no if KEEP_BACK_PTRS is not defined
+
+
+== [7.2q] 2023-05-25 ==
+
+* Fix CORD_next() indent inside loop in test_basics() of cordtest
+* Fix DCL_LOCK_STATE placement in GC_set_oom_fn
+* Fix GC_excl_table overrun on overflow in GC_exclude_static_roots
 * Fix IRIX5 defined wrongly on Tandem S-Series and WinCE/mips
+* Fix comparisons to heap boundary in GC_get_back_ptr_info and GC_mark_from
 * Fix disabling of automatic dynamic libraries registration
 * Fix double initialization of main thread local free lists on Win32
+* Fix joinable threads shutdown on NaCl
 * Fix loop condition over dll_thread_table in GC_lookup_pthread (Win32)
 * Fix missing GC_CALLBACK for GC_waitForSingleObjectInfinite
 * Fix missing libalphagc.so dependency in Makefile.direct
 * Fix missing result check of pthread_attr_getdetachstate in pthread_create
-* Fix mistyped function name in documentation of REDIRECT_REALLOC
-* Fix typo in comment belonging to dll_thread_table
+* Fix overlapping region assertion in mark_some if malloc redirect on Linux
+* Fix potential SIGSEGV on out-of-memory in gctest
+* Fix typos in comments and documentation
+* Fix unregistering of thread created by intercepted pthread_create on NaCl
 * Fix use of unset errno after pthread_create call
+* Invoke GC_oom_fn if GC_make_array_descriptor failed because of no memory
 
 
 == [7.2p] 2022-08-25 ==
@@ -4147,7 +5358,7 @@ GC_register_my_thread, GC_unregister_my_thread): Define only if
 GC_THREADS.
 * include/gc.h (GC_get_heap_size): Fix a typo in a comment.
 
-* configure.ac: Use `AC_C_INLINE'.
+* configure.ac: Use AC_C_INLINE.
 * include/private/gc_priv.h (GC_INLINE): Use "inline" keyword
 (determined by configure AC_C_INLINE) if HAVE_CONFIG_H is defined.
 
@@ -7724,7 +8935,7 @@ parameters; return free list index bound.
 (GC_merge_unmapped): Don't access nexthdr until after null test.
 (Fixes bug in 1/29/08 check-in.)  (GC_allochblk): Calculate
 when splitting is allowable only once here, not when considering each
-block. (GC_allchblk_nth): Accept new may_split parameter.
+block. (GC_allochblk_nth): Accept new may_split parameter.
 Avoid some redundant tests for exact size matches.
 * alloc.c (GC_should_collect): Cache min_bytes_allocd.
 (GC_maybe_gc): Make locking assertion testable.
@@ -8055,7 +9266,7 @@ Peter Wang).
 Allan Hsu, several contributors at Apple, and probably others).
 * Added some casts to powerpc.h in libatomic_ops to silence warnings.
 
-* Makefile.am: Include NT_STSTIC_THREADS_MAKEFILE in dist.
+* Makefile.am: Include NT_STATIC_THREADS_MAKEFILE in dist.
 * include/private/gc_locks.h: GC_compare_and_exchange, GC_atomic_add:
 remove. NUMERIC_THREAD_ID, THREAD_EQUAL: New.  GC_lock_holder: now
 unsigned long.  I_DONT_HOLD_LOCK, I_HOLD_LOCK: Update.
@@ -9113,7 +10324,7 @@ library is loaded with LD_PRELOAD, e.g. for leak detection.
 * If the GC_find_leak environment variable is set, do a
 atexit(GC_gcollect) to give us at least one chance to detect leaks.
 This may report some very benign leaks, but ...
-* Addeded REDIRECT_FREE.  It's necessary if we want leak detection with
+* Added REDIRECT_FREE.  It's necessary if we want leak detection with
 LD_PRELOAD.
 * Defer printing of leaked objects, as for smashed objects.
 * Fixed process and descriptor leak in GC_print_callers.  Try for
@@ -10527,7 +11738,7 @@ being collected or finalized.
 the change in the definition of accessibility (by John Ellis).
 * Added support for operator new[] (by John Ellis).  Since most compilers
 don't yet support operator new[], it is conditionalized on
--DOPERATOR_NEW_ARRAY.  The code is untested, but its trivial and looks
+-DOPERATOR_NEW_ARRAY.  The code is untested, but it's trivial and looks
 correct.
 * The test program test_gc_c++ (later renamed test_cpp.cc)
 tries to test for the C++-specific functionality not tested by the
