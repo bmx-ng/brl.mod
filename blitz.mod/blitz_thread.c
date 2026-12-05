@@ -7,7 +7,7 @@
 
 #ifdef __APPLE__
 #ifdef __has_builtin
-#if __has_builtin(__atomic_compare_exchange_n) && __has_builtin(__atomic_add_fetch)
+#if __has_builtin(__atomic_compare_exchange_n) && __has_builtin(__atomic_fetch_add)
 #define BB_APPLE_ATOMIC_BUILTINS
 #endif
 #endif
@@ -482,10 +482,11 @@ int bbAtomicCAS( volatile int *addr,int old,int new_val ){
 
 int bbAtomicAdd( volatile int *p,int incr ){
 #if defined(BB_APPLE_ATOMIC_BUILTINS)
-	// Preserve the updated return value of OSAtomicAdd32 on Apple targets.
-	return __atomic_add_fetch(p, incr, __ATOMIC_RELAXED);
+	return __atomic_fetch_add(p, incr, __ATOMIC_RELAXED);
 #elif defined(__APPLE__)
-	return OSAtomicAdd32(incr, p);
+	// Recover the old value from the atomic result, even if the add wrapped.
+	unsigned int updated = (unsigned int)OSAtomicAdd32(incr, p);
+	return (int)(updated - (unsigned int)incr);
 #else
 	return __sync_fetch_and_add(p, incr);
 #endif
