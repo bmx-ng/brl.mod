@@ -257,7 +257,7 @@ BBChar* bbWriteU64DecBackwards( BBChar *end, uint64_t x ){
 
 static void bbStringFree( BBObject *o ){
 	if (bbCountInstances && !bbCountInstanceTotals) {
-		bbAtomicAdd((int*)&bbStringClass.instance_count, -1);
+		bbAtomicAddUnsigned(&bbStringClass.instance_count, -1);
 	}
 }
 

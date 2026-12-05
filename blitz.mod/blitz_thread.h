@@ -146,6 +146,7 @@ BBObject*		bbThreadGetData( int index );
 
 int			bbAtomicCAS( volatile int *target,int oldVal,int newVal );
 int			bbAtomicAdd( volatile int *target,int incr );
+void			bbAtomicAddUnsigned( volatile unsigned int *target,int incr );
 
 BBThread *bbThreadRegister( bb_thread_t id );
 void bbThreadUnregister( BBThread * thread );

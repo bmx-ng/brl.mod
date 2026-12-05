@@ -80,7 +80,7 @@ void bbObjectFree( BBObject *o ){
 	BBClass *clas=o->clas;
 
 	if (bbCountInstances && !bbCountInstanceTotals) {
-		bbAtomicAdd(&clas->instance_count, -1);
+		bbAtomicAddUnsigned(&clas->instance_count, -1);
 	}
 
 	clas->dtor( o );

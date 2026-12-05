@@ -509,3 +509,16 @@ int bbAtomicAdd( volatile int *addr,int incr ){
 }
 
 #endif // __EMSCRIPTEN__
+
+void bbAtomicAddUnsigned( volatile unsigned int *target,int incr ){
+#if defined(__EMSCRIPTEN__)
+	*target += (unsigned int)incr;
+#elif defined(BB_APPLE_ATOMIC_BUILTINS)
+	__atomic_fetch_add(target, (unsigned int)incr, __ATOMIC_RELAXED);
+#elif defined(__APPLE__)
+	// OSAtomic only exposes signed 32-bit addition. It updates the same bits.
+	OSAtomicAdd32(incr, (volatile int32_t *)target);
+#else
+	__sync_fetch_and_add(target, (unsigned int)incr);
+#endif
+}

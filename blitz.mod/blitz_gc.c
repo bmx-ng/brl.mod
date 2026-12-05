@@ -116,7 +116,7 @@ BBObject * bbGCAllocObject( unsigned int sz,BBClass *clas,int flags ){
 	q->clas=clas;
 	
 	if (bbCountInstances) {
-		bbAtomicAdd(&clas->instance_count, 1);
+		bbAtomicAddUnsigned(&clas->instance_count, 1);
 	}
 	
 	if( (flags & BBGC_FINALIZE) || (bbCountInstances && !bbCountInstanceTotals) ){
