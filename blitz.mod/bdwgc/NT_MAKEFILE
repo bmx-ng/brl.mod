@@ -1,9 +1,13 @@
 # Makefile for Windows (Win32/64).  Assumes Microsoft compiler.
-# Should be invoked as "nmake -f NT_MAKEFILE [<args>]"; the optional arguments
-# are: "cpu=AMD64" - to target x64, "cpu=i386" - to target x86,
-# "enable_static=1" - to build it as a static library, "nodebug=1" - to produce
-# the release variant of the library, "disable_threads=1" - to build the
-# library and the tests without threads support.
+
+# Should be invoked as `nmake -f NT_MAKEFILE [<args>]`; the optional arguments
+# are:
+# - `cpu=AMD64` to target x64;
+# - `cpu=i386` to target x86;
+# - `cpu=ARM64` to target arm64;
+# - `enable_static=1` to build it as a static library;
+# - `nodebug=1` to produce the release variant of the library;
+# - `disable_threads=1` to build the library without multi-threading support.
 
 cc = cl
 link = link
@@ -16,6 +20,8 @@ CPU = $(PROCESSOR_ARCHITECTURE)
 CPU = i386
 !ELSEIF "$(CPU)" == "X64" || "$(CPU)" == "x64" || "$(CPU)" == "amd64"
 CPU = AMD64
+!ELSEIF "$(CPU)" == "AARCH64" || "$(CPU)" == "aarch64" || "$(CPU)" == "arm64"
+CPU = ARM64
 !ENDIF
 
 !IF !DEFINED(NMAKE_WINVER)
@@ -27,6 +33,8 @@ cflags = $(cflags) -c -DCRTAPI1=_cdecl -DCRTAPI2=_cdecl -GS -D_WINNT -W4
 cflags = $(cflags) -D_X86_=1  -DWIN32 -D_WIN32
 !ELSEIF "$(CPU)" == "AMD64"
 cflags = $(cflags) -D_AMD64_=1 -DWIN64 -D_WIN64  -DWIN32 -D_WIN32
+!ELSEIF "$(CPU)" == "ARM64"
+cflags = $(cflags) -D_ARM64_=1 -DWIN64 -D_WIN64  -DWIN32 -D_WIN32
 !ENDIF
 cflags = $(cflags) -D_WIN32_WINNT=$(NMAKE_WINVER) -DWINVER=$(NMAKE_WINVER)
 
@@ -46,6 +54,8 @@ ldebug = /DEBUG /DEBUGTYPE:cv
 CVTRES_CPU=X86
 !ELSEIF "$(CPU)" == "AMD64"
 CVTRES_CPU=X64
+!ELSE
+CVTRES_CPU=$(CPU)
 !ENDIF
 
 !IFNDEF NODEBUG
@@ -57,10 +67,10 @@ CFLAGS_GCDLL=-DGC_NOT_DLL
 CORDFLAG=
 !ELSE
 CFLAGS_GCDLL=-DGC_DLL
-# cord.dll and its clients should not link C library statically otherwise
-# FILE-related functions might not work (because own set of opened FILEs
-# is maintained by each copy of the C library thus making impossible to pass
-# FILE pointer from .exe code to .dll code).
+# `cord.dll` file and its clients should not link C library statically
+# otherwise `FILE`-related functions might not work (because own set of
+# opened `FILE` instances is maintained by each copy of the C library thus
+# making impossible to pass `FILE` pointer from `.exe` code to `.dll` code).
 cvarsmt=
 !IFDEF NODEBUG
 CORDFLAG=-MD
@@ -82,7 +92,7 @@ CFLAGS_DEFAULT=-DALL_INTERIOR_POINTERS -DENABLE_DISCLAIM -DGC_ATOMIC_UNCOLLECTAB
 
 CXXFLAGS_SPECIFIC=/EHsc
 
-# Make sure that .cc is not viewed as a suffix.  It is for VC++2005, but
+# Make sure that `.cc` is not viewed as a suffix.  It is for VC++2005, but
 # not earlier versions.  We can deal with either, but not inconsistency.
 .SUFFIXES:
 .SUFFIXES: .obj .cpp .c
@@ -94,32 +104,35 @@ AO_SRC_DIR=libatomic_ops/src
 AO_INCLUDE_DIR=$(AO_SRC_DIR)
 
 !IFDEF ENABLE_STATIC
-# pthread_start.obj is needed just in case client defines GC_WIN32_PTHREADS.
-OBJS= misc.obj win32_threads.obj alloc.obj reclaim.obj allchblk.obj mach_dep.obj os_dep.obj mark_rts.obj headers.obj mark.obj obj_map.obj blacklst.obj finalize.obj new_hblk.obj dbg_mlc.obj fnlz_mlc.obj malloc.obj dyn_load.obj typd_mlc.obj ptr_chck.obj gcj_mlc.obj mallocx.obj extra\msvc_dbg.obj pthread_start.obj pthread_support.obj thread_local_alloc.obj
+# `pthread_start.obj` file is needed just in case client defines
+# `GC_WIN32_PTHREADS` macro.
+OBJS= allchblk.obj alloc.obj blacklst.obj dbg_mlc.obj dyn_load.obj finalize.obj fnlz_mlc.obj gcj_mlc.obj headers.obj mach_dep.obj malloc.obj mallocx.obj mark.obj mark_rts.obj misc.obj new_hblk.obj os_dep.obj pthread_start.obj pthread_support.obj ptr_chck.obj reclaim.obj thread_local_alloc.obj typd_mlc.obj win32_threads.obj extra\msvc_dbg.obj
 !ELSE
 OBJS= extra\gc.obj extra\msvc_dbg.obj
 !ENDIF
 
-COBJS= cord\cordbscs.obj cord\cordxtra.obj cord\cordprnt.obj
+COBJS= cord\cordbscs.obj cord\cordprnt.obj cord\cordxtra.obj
 
 all: gc.lib cord.lib gccpp.lib gctba.lib
 
-check-deps: gctest.exe cpptest.exe cordtest.exe de.exe
+check-deps: gctest.exe cpptest.exe treetest.exe cordtest.exe de.exe
 
 check: check-deps
+	set GC_PROMPT_DISABLED=1
 	gctest.exe
 	cordtest.exe
 	cpptest.exe
+	treetest.exe
 
 .c.obj:
 	$(cc) $(cdebug) $(cflags) $(CFLAGS_SPECIFIC) $(CORDFLAG) -Iinclude -I$(AO_INCLUDE_DIR) $(CFLAGS_DEFAULT) -D_CRT_SECURE_NO_DEPRECATE $(CFLAGS_EXTRA) $*.c /Fo$*.obj /wd4127 /wd4701
-# Disable crt security warnings, since unfortunately they warn about all sorts
-# of safe uses of strncpy.  It would be nice to leave the rest enabled.
+# Disable `crt` security warnings, since unfortunately they warn about all
+# sorts of safe uses of `strncpy`.  It would be nice to leave the rest enabled.
 
 .cpp.obj:
 	$(cc) $(cdebug) $(cflags) $(CFLAGS_SPECIFIC) -Iinclude $(CFLAGS_DEFAULT) $(CXXFLAGS_SPECIFIC) -D_CRT_SECURE_NO_DEPRECATE $(CFLAGS_EXTRA) $*.cpp /Fo$*.obj
 
-$(OBJS) tests\gctest.obj: include\private\gc_priv.h include\private\gc_hdrs.h include\gc.h include\private\gcconfig.h include\private\gc_locks.h include\private\gc_pmark.h include\gc\gc_mark.h include\gc\gc_disclaim.h
+$(OBJS) tests\gctest.obj: include\private\gc_priv.h include\private\gc_hdrs.h include\gc\gc.h include\private\gcconfig.h include\private\gc_locks.h include\private\gc_pmark.h include\gc\gc_mark.h include\gc\gc_disclaim.h
 
 !IFDEF ENABLE_STATIC
 
@@ -132,7 +145,7 @@ cord.lib: $(COBJS)
 gccpp.lib: gc_badalc.obj gc_cpp.obj
 	lib /out:gccpp.lib /MACHINE:$(CPU) gc_badalc.obj gc_cpp.obj
 
-# The same as gccpp.lib but contains only gc_badalc.obj.
+# The same as `gccpp.lib` file but contains only `gc_badalc.obj` file.
 gctba.lib: gc_badalc.obj
 	lib /out:gctba.lib /MACHINE:$(CPU) gc_badalc.obj
 
@@ -154,8 +167,9 @@ gctba.lib: gc_badalc.obj gc.lib
 
 gctest.exe: gc.lib tests\gctest.obj
 	$(link) /MACHINE:$(CPU) /INCREMENTAL:NO $(ldebug) $(lflags) user32.lib -out:$*.exe tests\gctest.obj gc.lib
-#	mapsympe -n -o gctest.sym gctest.exe
-# This produces a GUI app that opens no window and writes to gctest.gc.log.
+#	`mapsympe -n -o gctest.sym gctest.exe`
+# This produces a GUI application that opens no window and writes
+# to `gctest.gc.log` file.
 
 cord\tests\de_win.rbj: cord\tests\de_win.res
 	cvtres /MACHINE:$(CVTRES_CPU) /OUT:cord\tests\de_win.rbj cord\tests\de_win.res
@@ -165,28 +179,34 @@ cord\tests\de.obj cord\tests\de_win.obj: include\gc\cord.h include\gc\cord_pos.h
 cord\tests\de_win.res: cord\tests\de_win.rc cord\tests\de_win.h cord\tests\de_cmds.h
 	$(rc) $(rcvars) -r -fo cord\tests\de_win.res cord\tests\de_win.rc
 
-# Cord/de is a real Windows GUI app.
+# `cord/de` is a real Windows GUI application.
 de.exe: cord\tests\de.obj cord\tests\de_win.obj cord\tests\de_win.rbj gc.lib cord.lib
 	$(link) /MACHINE:$(CPU) /INCREMENTAL:NO $(ldebug) $(lflags) -out:de.exe cord\tests\de.obj cord\tests\de_win.obj cord\tests\de_win.rbj gc.lib cord.lib gdi32.lib user32.lib
 
 cordtest.exe: cord\tests\cordtest.obj gc.lib cord.lib
 	$(link) /subsystem:console /MACHINE:$(CPU) /INCREMENTAL:NO $(ldebug) $(lflags) -out:cordtest.exe cord\tests\cordtest.obj gc.lib cord.lib user32.lib
 
-gc_badalc.obj: gc_badalc.cc include\gc_cpp.h include\gc.h
+gc_badalc.obj: gc_badalc.cc include\gc\gc_cpp.h include\gc\gc.h
 
-gc_cpp.obj: gc_cpp.cc include\gc_cpp.h include\gc.h
+gc_cpp.obj: gc_cpp.cc include\gc\gc_cpp.h include\gc\gc.h
 
 test_cpp.cpp: tests\cpp.cc
 	copy tests\cpp.cc test_cpp.cpp
 
 # This generates the C++ test executable.  The executable expects
 # a single numeric argument, which is the number of iterations.
-# The output appears in cpptest.gc.log file.
-cpptest.exe: test_cpp.obj include\gc_cpp.h include\gc.h gc.lib gccpp.lib
+# The output appears in `cpptest.gc.log` file.
+cpptest.exe: test_cpp.obj include\gc\gc_cpp.h include\gc\gc_allocator.h include\gc\gc.h gc.lib gccpp.lib
 	$(link) /MACHINE:$(CPU) /INCREMENTAL:NO $(ldebug) $(lflags) user32.lib -out:cpptest.exe test_cpp.obj gc.lib gccpp.lib
+
+test_tree.cpp: tests\tree.cc
+	copy tests\tree.cc test_tree.cpp
+
+treetest.exe: test_tree.obj include\gc\gc_cpp.h include\gc\gc.h gc.lib gctba.lib
+	$(link) /MACHINE:$(CPU) /INCREMENTAL:NO $(ldebug) $(lflags) user32.lib -out:treetest.exe test_tree.obj gc.lib gctba.lib
 
 $(AO_SRC_DIR):
 	tar xvfz $(AO_SRC_DIR).tar.gz
 
 clean:
-	del *.dll *.exe *.exp *.lib *.log *.obj *.pdb cordtst*.tmp cord\*.obj cord\tests\*.rbj cord\tests\*.res cord\tests\*.obj extra\*.obj test_cpp.cpp tests\*.obj 2> nul
+	del *.dll *.exe *.exp *.lib *.log *.obj *.pdb cordtst*.tmp cord\*.obj cord\tests\*.rbj cord\tests\*.res cord\tests\*.obj extra\*.obj test_cpp.cpp test_tree.cpp tests\*.obj 2> nul

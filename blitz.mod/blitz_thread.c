@@ -1,15 +1,20 @@
 
 #include "blitz.h"
 
-#include "bdwgc/libatomic_ops/src/atomic_ops.h"
-
-#ifdef __APPLE__
-#include <libkern/OSAtomic.h>
-#endif
-
 //#define DEBUG_THREADS
 
 #ifndef __EMSCRIPTEN__
+
+#ifdef __APPLE__
+#ifdef __has_builtin
+#if __has_builtin(__atomic_compare_exchange_n) && __has_builtin(__atomic_fetch_add)
+#define BB_APPLE_ATOMIC_BUILTINS
+#endif
+#endif
+#ifndef BB_APPLE_ATOMIC_BUILTINS
+#include <libkern/OSAtomic.h>
+#endif
+#endif
 
 //***** Common *****
 
@@ -23,9 +28,9 @@ static BBThread *deadThreads;
 
 static BBThread *mainThread;
 
-static void flushDeadThreads(){
+static void flushDeadThreads(void){
 	BBThread **p=&deadThreads,*t;
-	while( t=*p ){
+	while( (t=*p)!=NULL ){
 		if( t->detached ){
 			*p=t->succ;
 #ifdef _WIN32
@@ -46,7 +51,7 @@ static void addThread( BBThread *thread ){
 
 static void removeThread( BBThread *thread ){
 	BBThread **p=&threads,*t;
-	while( t=*p ){
+	while( (t=*p)!=NULL ){
 		if( t==thread ){
 			*p=t->succ;
 			if( t->detached ){
@@ -66,11 +71,12 @@ static void removeThread( BBThread *thread ){
 }
 
 static void * bbRegisterGCThread(struct GC_stack_base * sb, void * arg) {
+    (void)arg;
     GC_register_my_thread(sb);
-    return NULL; 
+    return NULL;
 }
 
-int bbThreadAllocData(){
+int bbThreadAllocData(void){
 	if( threadDataId<31 ) return ++threadDataId;
 	return 0;
 }
@@ -104,12 +110,12 @@ static DWORD WINAPI threadProc( void *p ){
 	return 0;
 }
 
-void bbThreadPreStartup(){
+void bbThreadPreStartup(void){
 }
 
-void bbThreadStartup(){
+void bbThreadStartup(void){
 
-	if( bb_mutex_init( &_bbLock )<0 ) exit(-1);
+	if( !bb_mutex_init( &_bbLock ) ) exit(-1);
 
 	curThreadTls=TlsAlloc();
 
@@ -165,16 +171,16 @@ BBObject *bbThreadWait( BBThread *thread ){
 	}else{
 		printf( "ERROR! bbThreadWait: WaitForSingleObject failed!\n" );
 	}
-	printf( "LastError=%i\n",GetLastError() );
+	printf( "LastError=%lu\n",(unsigned long)GetLastError() );
 	
 	return &bbNullObject;
 }
 
-BBThread *bbThreadGetMain(){
+BBThread *bbThreadGetMain(void){
 	return mainThread;
 }
 
-BBThread *bbThreadGetCurrent(){
+BBThread *bbThreadGetCurrent(void){
 	return TlsGetValue( curThreadTls );
 }
 
@@ -221,10 +227,10 @@ void bbThreadUnregister( BBThread * thread ) {
 
 static __thread BBThread * bbThread;
 
-void bbThreadPreStartup(){
+void bbThreadPreStartup(void){
 }
 
-void bbThreadStartup() {
+void bbThreadStartup(void) {
 
 	BBThread *thread=GC_MALLOC_UNCOLLECTABLE( sizeof( BBThread ) );
 	
@@ -297,15 +303,16 @@ BBObject * bbThreadWait( BBThread *thread ) {
 	return p;
 }
 
-BBThread * bbThreadGetMain() {
+BBThread * bbThreadGetMain(void) {
 	return mainThread;
 }
 
-BBThread * bbThreadGetCurrent() {
+BBThread * bbThreadGetCurrent(void) {
 	return bbThread;
 }
 
 int bbThreadResume( BBThread *thread ) {
+	(void)thread;
 	return 0;
 }
 
@@ -331,20 +338,20 @@ pthread_mutexattr_t _bb_mutexattr;
 static BBThread *threads;
 static pthread_key_t curThreadTls;
 
-void bbThreadPreStartup(){
-	if( pthread_mutexattr_init( &_bb_mutexattr )<0 ) exit(-1);
-	if( pthread_mutexattr_settype( &_bb_mutexattr,MUTEX_RECURSIVE )<0 ) exit(-1);
+void bbThreadPreStartup(void){
+	if( pthread_mutexattr_init( &_bb_mutexattr )!=0 ) exit(-1);
+	if( pthread_mutexattr_settype( &_bb_mutexattr,MUTEX_RECURSIVE )!=0 ) exit(-1);
 #if __APPLE__
 	// can fail on 10.13 or lower, which we ignore
 	pthread_mutexattr_setpolicy_np(&_bb_mutexattr, MUTEX_POLICY_FIRSTFIT);
 #endif
 }
 
-void bbThreadStartup(){
+void bbThreadStartup(void){
 
-	if( pthread_key_create( &curThreadTls,0 )<0 ) exit(-1);
+	if( pthread_key_create( &curThreadTls,0 )!=0 ) exit(-1);
 
-	if( bb_mutex_init( &_bbLock )<0 ) exit(-1);
+	if( !bb_mutex_init( &_bbLock ) ) exit(-1);
 		
 	BBThread *thread=(BBThread *)GC_MALLOC_UNCOLLECTABLE( sizeof( BBThread ) );
 	memset( thread->data,0,sizeof(thread->data) );
@@ -442,45 +449,44 @@ void bbThreadDetach( BBThread *thread ){
 }
 
 BBObject *bbThreadWait( BBThread *thread ){
-	BBObject *p=0;
+	void *result=NULL;
 	thread->detached=1;
-	pthread_join( thread->handle,(void**)&p );
-	return p;
+	pthread_join( thread->handle,&result );
+	return result;
 }
 
-BBThread *bbThreadGetMain(){
+BBThread *bbThreadGetMain(void){
 	return mainThread;
 }
 
-BBThread *bbThreadGetCurrent(){
+BBThread *bbThreadGetCurrent(void){
 	return pthread_getspecific( curThreadTls );
 }
 
 int bbThreadResume( BBThread *thread ){
+	(void)thread;
 	return 0;
 }
 #endif
 
 //***** Atomic ops *****
 int bbAtomicCAS( volatile int *addr,int old,int new_val ){
-#if !defined(__ANDROID__) && !defined(_WIN32)
-#	ifndef __APPLE__
-		return __sync_bool_compare_and_swap(addr, old, new_val);
-#	else
-		return OSAtomicCompareAndSwap32(old, new_val, addr);
-#	endif
+#if defined(BB_APPLE_ATOMIC_BUILTINS)
+	return __atomic_compare_exchange_n(addr, &old, new_val, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED);
+#elif defined(__APPLE__)
+	return OSAtomicCompareAndSwap32(old, new_val, addr);
 #else
 	return __sync_bool_compare_and_swap(addr, old, new_val);
 #endif
 }
 
 int bbAtomicAdd( volatile int *p,int incr ){
-#if !defined(__ANDROID__) && !defined(_WIN32)
-#	ifndef __APPLE__
-		return __sync_fetch_and_add(p, incr);
-#	else
-		return OSAtomicAdd32(incr, p);
-#	endif
+#if defined(BB_APPLE_ATOMIC_BUILTINS)
+	return __atomic_fetch_add(p, incr, __ATOMIC_RELAXED);
+#elif defined(__APPLE__)
+	// Recover the old value from the atomic result, even if the add wrapped.
+	unsigned int updated = (unsigned int)OSAtomicAdd32(incr, p);
+	return (int)(updated - (unsigned int)incr);
 #else
 	return __sync_fetch_and_add(p, incr);
 #endif
@@ -503,3 +509,16 @@ int bbAtomicAdd( volatile int *addr,int incr ){
 }
 
 #endif // __EMSCRIPTEN__
+
+void bbAtomicAddUnsigned( volatile unsigned int *target,int incr ){
+#if defined(__EMSCRIPTEN__)
+	*target += (unsigned int)incr;
+#elif defined(BB_APPLE_ATOMIC_BUILTINS)
+	__atomic_fetch_add(target, (unsigned int)incr, __ATOMIC_RELAXED);
+#elif defined(__APPLE__)
+	// OSAtomic only exposes signed 32-bit addition. It updates the same bits.
+	OSAtomicAdd32(incr, (volatile int32_t *)target);
+#else
+	__sync_fetch_and_add(target, (unsigned int)incr);
+#endif
+}

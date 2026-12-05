@@ -8,6 +8,21 @@ Import BRL.MaxUnit
 
 New TTestSuite.run()
 
+Type TAtomicTest Extends TTest
+
+	Method AtomicAdd_ReturnsPreviousValue() { test }
+		Local value:Int = 10
+
+		AssertEquals(10, AtomicAdd(value, 3))
+		AssertEquals(13, value)
+		AssertEquals(13, AtomicAdd(value, -15))
+		AssertEquals(-2, value)
+		AssertEquals(-2, AtomicAdd(value, 0))
+		AssertEquals(-2, value)
+	End Method
+
+End Type
+
 Type TSemaphoreTest Extends TTest
 
 	Method TimedWait_HandlesTimeoutAcrossSecondBoundary() { test }

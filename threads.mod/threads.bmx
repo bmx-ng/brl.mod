@@ -697,7 +697,7 @@ End Function
 
 Rem
 bbdoc: Atomic add
-returns: Previuous value of target
+returns: The previous value of @target.
 about:
 Atomically add @value to @target.
 End Rem

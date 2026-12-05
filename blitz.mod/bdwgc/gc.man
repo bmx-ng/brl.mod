@@ -1,31 +1,31 @@
-.TH BDWGC 3 "26 Mar 2019"
+.TH BDWGC 3 2025-12-24
 .SH NAME
-GC_malloc, GC_malloc_atomic, GC_free, GC_realloc, GC_enable_incremental,
-GC_register_finalizer, GC_malloc_ignore_off_page,
+GC_malloc, GC_malloc_atomic, GC_free, GC_realloc, GC_reallocf,
+GC_enable_incremental, GC_register_finalizer, GC_malloc_ignore_off_page,
 GC_malloc_atomic_ignore_off_page, GC_set_warn_proc \- Garbage collecting
 malloc replacement
 .SH SYNOPSIS
-#include <gc.h>
+#include <gc/gc.h>
 .br
-void * GC_malloc(size_t size);
+void *GC_malloc(size_t size);
 .br
-void * GC_malloc_atomic(size_t size);
+void *GC_malloc_atomic(size_t size);
 .br
 void GC_free(void *ptr);
 .br
-void * GC_realloc(void *ptr, size_t size);
+void *GC_realloc(void *ptr, size_t size);
+.br
+void *GC_reallocf(void *ptr, size_t size);
 .br
 void GC_enable_incremental(void);
 .br
-void * GC_malloc_ignore_off_page(size_t size);
+void *GC_malloc_ignore_off_page(size_t size);
 .br
-void * GC_malloc_atomic_ignore_off_page(size_t size);
+void *GC_malloc_atomic_ignore_off_page(size_t size);
 .br
-void GC_set_warn_proc(void (*proc)(char *, GC_word));
-.br
+void GC_set_warn_proc(void (*proc)(const char *, GC_uintptr_t));
 .sp
 cc ... -lgc
-.LP
 .SH DESCRIPTION
 .I GC_malloc
 and
@@ -74,13 +74,16 @@ discouraged.
 GC_realloc
 has the standard realloc semantics.  It preserves pointer-free-ness.
 .I
+GC_reallocf
+has the reallocf semantics.  It preserves pointer-free-ness.
+.I
 GC_register_finalizer
 allows for registration of functions that are invoked when an object becomes
 inaccessible.
 .LP
 The garbage collector tries to avoid allocating memory at locations that
 already appear to be referenced before allocation.  (Such apparent
-``pointers'' are usually large integers and the like that just happen to look
+"pointers" are usually large integers and the like that just happen to look
 like an address.)  This may make it hard to allocate very large objects.
 An attempt to do so may generate a warning.
 .LP
@@ -90,7 +93,7 @@ and
 .I
 GC_malloc_atomic_ignore_off_page
 inform the collector that the client code will always maintain a pointer to
-near the beginning of the object (within the first 512 bytes), and that
+near the beginning (i.e. within the first heap block) of the object, and that
 pointers beyond that can be ignored by the collector.  This makes it much
 easier for the collector to place large objects.  These are recommended for
 large object allocation.  (Objects expected to be > ~100 KB should be
@@ -134,21 +137,19 @@ heap.
 Other facilities not discussed here include limited facilities to support
 incremental collection on machines without appropriate VM support, provisions
 for providing more explicit object layout information to the garbage
-collector, more direct support for ``weak'' pointers, support for
-``abortable'' garbage collections during idle time, etc.
-.LP
+collector, more direct support for "weak" pointers, support for
+"abortable" garbage collections during idle time, etc.
 .SH "SEE ALSO"
 The README and gc.h files in the distribution.  More detailed definitions of
 the functions exported by the collector are given there.  (The above list is
 not complete.)
 .LP
-The web site at http://www.hboehm.info/gc/ (or https://github.com/ivmai/bdwgc/).
+The web site at http://www.hboehm.info/gc/ (or https://github.com/bdwgc/bdwgc/).
 .LP
 Boehm, H., and M. Weiser, "Garbage Collection in an Uncooperative Environment",
 "Software Practice & Experience", September 1988, pp. 807-820.
 .LP
 The malloc(3) man page.
-.LP
 .SH AUTHOR
 Hans-J. Boehm (boehm@acm.org).
 Some of the code was written by others (see the AUTHORS file for the details),

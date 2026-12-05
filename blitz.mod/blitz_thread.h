@@ -128,24 +128,25 @@ struct BBThread{
 #endif
 };
 
-void bbThreadPreStartup();
-void			bbThreadStartup();
+void bbThreadPreStartup(void);
+void			bbThreadStartup(void);
 
 BBThread*		bbThreadCreate( BBThreadProc entry,BBObject *data );
 void			bbThreadDetach( BBThread *thread );
 BBObject*		bbThreadWait( BBThread *thread );
 
-BBThread*		bbThreadGetMain();
-BBThread*		bbThreadGetCurrent();
+BBThread*		bbThreadGetMain(void);
+BBThread*		bbThreadGetCurrent(void);
 
 int			bbThreadResume( BBThread *thread );
 
-int			bbThreadAllocData();
+int			bbThreadAllocData(void);
 void			bbThreadSetData( int index,BBObject *data );
 BBObject*		bbThreadGetData( int index );
 
 int			bbAtomicCAS( volatile int *target,int oldVal,int newVal );
 int			bbAtomicAdd( volatile int *target,int incr );
+void			bbAtomicAddUnsigned( volatile unsigned int *target,int incr );
 
 BBThread *bbThreadRegister( bb_thread_t id );
 void bbThreadUnregister( BBThread * thread );
