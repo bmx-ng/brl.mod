@@ -43,6 +43,18 @@ enum{
 - (BOOL)canBecomeKeyWindow{
 	return YES;
 }
+- (BOOL)canBecomeMainWindow{
+	return YES;
+}
+@end
+@interface FullscreenDelegate : NSObject <NSWindowDelegate> {
+}
+@end
+@implementation FullscreenDelegate
+-(NSApplicationPresentationOptions)window:(NSWindow *)window willUseFullScreenPresentationOptions:(NSApplicationPresentationOptions)proposedOptions;
+{
+    return NSApplicationPresentationFullScreen | NSApplicationPresentationHideMenuBar | NSApplicationPresentationHideDock;
+}
 @end
 
 typedef struct BBGLContext BBGLContext;
@@ -113,7 +125,7 @@ static void _validateContext( BBGLContext *context ){
 
 	flags=context->flags;
 	
-//	if( context->mode==MODE_DISPLAY ) flags|=FLAGS_FULLSCREEN;
+	if( context->mode==MODE_DISPLAY ) flags|=FLAGS_FULLSCREEN;
 
 	_initAttrs( attrs,flags );
 
@@ -235,7 +247,7 @@ BBGLContext *bbGLGraphicsCreateGraphics( int width,int height,int depth,int hert
 	if( depth ){
 	
 		CFDictionaryRef displayMode;
-		CGCaptureAllDisplays();
+//		CGCaptureAllDisplays();
 		
 		oldDisplayMode=CGDisplayCurrentMode( kCGDirectMainDisplay );
 		CFRetain( (CFTypeRef)oldDisplayMode );
@@ -253,20 +265,27 @@ BBGLContext *bbGLGraphicsCreateGraphics( int width,int height,int depth,int hert
 		HideMenuBar();
 		#endif
 
-		window=[[NSWindow alloc]
+		window=[[BBGLWindow alloc]
 			initWithContentRect:NSMakeRect( 0,0,width,height )
-			styleMask:NSBorderlessWindowMask
+			styleMask:0
 			backing:NSBackingStoreBuffered
-			willUseFullScreenPresentationOptions:NSApplicationPresentationAutoHideToolbar | NSApplicationPresentationAutoHideMenuBar | NSApplicationPresentationFullScreen
 			defer:YES];
 		
-		[window setOpaque:YES];
-		[window setBackgroundColor:[NSColor blackColor]];
-		[window setLevel:CGShieldingWindowLevel()];
-
-		[window makeKeyAndOrderFront:NSApp];
+		if( !window ) return 0;
 		
-		mode=MODE_DISPLAY;
+		[window setDelegate:[[FullscreenDelegate alloc] init]];
+		[window setCollectionBehavior: NSWindowCollectionBehaviorFullScreenPrimary];
+
+		[window toggleFullScreen:nil];
+
+		[window setAcceptsMouseMovedEvents:YES];
+		[window makeMainWindow];
+
+		[window makeKeyAndOrderFront:nil];
+
+		[[window contentView] setNextResponder:nil];
+
+		mode=MODE_WINDOW;
 		
 	}else{
 		if (x < 0) x = 0;
