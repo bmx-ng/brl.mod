@@ -33,27 +33,14 @@ typedef intptr_t BBExJmpBuf[5];
 typedef jmp_buf BBExJmpBuf;
 #endif
 
-// bbExTry can't be a function due to how setjmp works, so a macro it is
-#ifdef __MINGW64__
-#ifdef __clang__
-#define bbExTry \
-	BBExJmpBuf* buf = bbExEnter(); \
-	switch(setjmp(*buf))
+// setjmp must execute in the caller. Keep this macro free of local names
+// because it wraps generated code that can use the original source names.
+#if defined(__MINGW64__) && !defined(__clang__)
+#define bbExTry switch(__builtin_setjmp(*bbExEnter()) ? bbExStatus() : 0)
+#elif defined(__APPLE__)
+#define bbExTry switch(_setjmp(*bbExEnter()))
 #else
-#define bbExTry \
-	BBExJmpBuf* buf = bbExEnter(); \
-	int jmp_status = 0; \
-	if(__builtin_setjmp(*buf)) jmp_status = bbExStatus(); \
-	switch(jmp_status)
-#endif
-#elif __APPLE__
-#define bbExTry \
-	BBExJmpBuf* buf = bbExEnter(); \
-	switch(_setjmp(*buf))
-#else
-#define bbExTry \
-	BBExJmpBuf* buf = bbExEnter(); \
-	switch(setjmp(*buf))
+#define bbExTry switch(setjmp(*bbExEnter()))
 #endif
 BBExJmpBuf* bbExEnter();
 BB_NORETURN void bbExThrow( BBObject *p );
