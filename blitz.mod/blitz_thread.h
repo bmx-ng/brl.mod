@@ -52,11 +52,11 @@ typedef HANDLE bb_sem_t;
 
 typedef thrd_t bb_thread_t;
 typedef mtx_t bb_mutex_t;
-#define bb_mutex_init(MUTPTR) (mtx_init(MUTPTR,mtx_recursive),1)
+#define bb_mutex_init(MUTPTR) (mtx_init(MUTPTR,mtx_recursive)==thrd_success)
 #define bb_mutex_destroy(MUTPTR)
 #define bb_mutex_lock(MUTPTR) mtx_lock(MUTPTR)
 #define bb_mutex_unlock(MUTPTR) mtx_unlock(MUTPTR)
-#define bb_mutex_trylock(MUTPTR) (mtx_trylock(MUTPTR)!=0)
+#define bb_mutex_trylock(MUTPTR) (mtx_trylock(MUTPTR)==thrd_success)
 
 typedef Semaphore bb_sem_t;
 #define bb_sem_init(SEMPTR,COUNT) (semaphoreInit( (SEMPTR), (COUNT) ), 1)
@@ -70,7 +70,7 @@ typedef Semaphore bb_sem_t;
 typedef pthread_t bb_thread_t;
 typedef pthread_mutex_t bb_mutex_t;
 extern pthread_mutexattr_t _bb_mutexattr;
-#define bb_mutex_init(MUTPTR) (pthread_mutex_init((MUTPTR),&_bb_mutexattr)>=0)
+#define bb_mutex_init(MUTPTR) (pthread_mutex_init((MUTPTR),&_bb_mutexattr)==0)
 #define bb_mutex_destroy(MUTPTR) pthread_mutex_destroy(MUTPTR)
 #define bb_mutex_lock(MUTPTR) pthread_mutex_lock(MUTPTR)
 #define bb_mutex_unlock(MUTPTR) pthread_mutex_unlock(MUTPTR)

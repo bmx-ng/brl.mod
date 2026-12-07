@@ -70,6 +70,13 @@ static void removeThread( BBThread *thread ){
 	}
 }
 
+static void markThreadDetached( BBThread *thread ){
+	BB_LOCK
+	thread->detached=1;
+	flushDeadThreads();
+	BB_UNLOCK
+}
+
 static void * bbRegisterGCThread(struct GC_stack_base * sb, void * arg) {
     (void)arg;
     GC_register_my_thread(sb);
@@ -145,6 +152,10 @@ BBThread *bbThreadCreate( BBThreadProc proc,BBObject *data ){
 	thread->detached=0;
 	thread->result = &bbNullObject;
 	thread->handle=CreateThread( 0,0,threadProc,thread,CREATE_SUSPENDED,&thread->id );
+	if( !thread->handle ){
+		GC_FREE( thread );
+		return NULL;
+	}
 
 	BB_LOCK
 	addThread( thread );
@@ -156,15 +167,16 @@ BBThread *bbThreadCreate( BBThreadProc proc,BBObject *data ){
 }
 
 void bbThreadDetach( BBThread *thread ){
-	thread->detached=1;
+	markThreadDetached( thread );
 }
 
 BBObject *bbThreadWait( BBThread *thread ){
 	if( WaitForSingleObject( thread->handle,INFINITE )==WAIT_OBJECT_0 ){
 		DWORD res;
 		if( GetExitCodeThread( thread->handle, &res ) ){
-			thread->detached=1;
-			return thread->result;
+			BBObject *result=thread->result;
+			markThreadDetached( thread );
+			return result;
 		}else{
 			printf( "ERROR! bbThreadWait: GetExitCodeThread failed!\n" );
 		}
@@ -405,8 +417,8 @@ BBThread *bbThreadCreate( BBThreadProc proc,BBObject *data ){
 	thread->proc=proc;
 	thread->data[0]=data;
 	thread->detached=0;
+	if( !_bbNeedsLock ) _bbNeedsLock=1;
 	if( pthread_create( &thread->handle,0,threadProc,thread )==0 ){
-		_bbNeedsLock=1;
 		return thread;
 	}
 	GC_FREE( thread );
@@ -444,14 +456,13 @@ void bbThreadUnregister( BBThread * thread ) {
 }
 
 void bbThreadDetach( BBThread *thread ){
-	thread->detached=1;
-	pthread_detach( thread->handle );
+	if( pthread_detach( thread->handle )==0 ) markThreadDetached( thread );
 }
 
 BBObject *bbThreadWait( BBThread *thread ){
 	void *result=NULL;
-	thread->detached=1;
-	pthread_join( thread->handle,&result );
+	if( pthread_join( thread->handle,&result )!=0 ) return &bbNullObject;
+	markThreadDetached( thread );
 	return result;
 }
 

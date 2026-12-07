@@ -48,3 +48,41 @@ Type TSemaphoreTest Extends TTest
 	End Method
 
 End Type
+
+Type TCondVarTest Extends TTest
+
+	Method SignalAfterTimeout_DoesNotWakeTheNextWait() { test }
+		Local mutex:TMutex = TMutex.Create()
+		Local condition:TCondVar = TCondVar.Create()
+		AssertNotNull(mutex)
+		AssertNotNull(condition)
+
+		mutex.Lock()
+		Local first:Int = condition.TimedWait(mutex, 10)
+		condition.Signal()
+		Local second:Int = condition.TimedWait(mutex, 10)
+		mutex.Unlock()
+		condition.Close()
+		mutex.Close()
+
+		AssertEquals(1, first, "An unsignalled wait should time out")
+		AssertEquals(1, second, "A signal without waiters should not carry over")
+	End Method
+
+End Type
+
+Type TThreadWaitTest Extends TTest
+
+	Method Wait_ReturnsWorkerResult() { test }
+		Local value:Object = "worker result"
+		Local thread:TThread = CreateThread(ReturnData, value)
+		AssertNotNull(thread)
+		AssertTrue(thread.Wait() = value)
+		AssertFalse(thread.Running())
+	End Method
+
+	Function ReturnData:Object(data:Object)
+		Return data
+	End Function
+
+End Type
