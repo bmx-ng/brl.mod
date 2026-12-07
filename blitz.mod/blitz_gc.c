@@ -42,7 +42,7 @@ static void GC_CALLBACK gc_warn_proc( const char *msg,GC_uintptr_t arg ){
 
 static bb_mutex_t *bb_create_mutex(){
 	bb_mutex_t *mutex=malloc( sizeof(bb_mutex_t) );
-	if( bb_mutex_init( mutex ) ) return mutex;
+	if( mutex && bb_mutex_init( mutex ) ) return mutex;
 	free( mutex );
 	return 0;
 }
@@ -88,6 +88,7 @@ void bbGCStartup(){
 #endif
 	GC_set_warn_proc( gc_warn_proc );
 	bbReleaseRetainGuard = bb_create_mutex();
+	if( !bbReleaseRetainGuard ) exit(-1);
 }
 
 BBGCMem *bbGCAlloc( unsigned int sz,BBGCPool *pool ){

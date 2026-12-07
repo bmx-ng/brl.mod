@@ -116,6 +116,7 @@ Type TThread
 		thread._data=data
 		thread._running=True
 		thread._handle=threads_CreateThread( _EntryStub,thread )
+		If Not thread._handle Return Null
 		Return thread
 	End Function
 	
@@ -320,6 +321,7 @@ Type TCondVar
 
 	Rem
 	bbdoc: Wait for the condvar
+	about: The calling thread must hold the mutex exactly once. The wait releases it and reacquires it before returning.
 	End Rem	
 	Method Wait( mutex:TMutex )
 		Assert _handle
@@ -327,8 +329,10 @@ Type TCondVar
 	End Method
 
 	Rem
-	bbdoc: Wait for the condvar
-	End Rem	
+	bbdoc: Wait for the condvar with a timeout in milliseconds.
+	about: The calling thread must hold the mutex exactly once. The wait releases it and reacquires it before returning.
+	returns: 0 when woken, 1 on timeout, or -1 on error.
+	End Rem
 	Method TimedWait:Int( mutex:TMutex, millis:Int )
 		Assert _handle
 		Return threads_TimedWaitCond(_handle,mutex._handle, millis)

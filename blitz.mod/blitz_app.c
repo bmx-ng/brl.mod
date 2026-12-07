@@ -527,8 +527,8 @@ void bbStartup( int argc,char *argv[],void *dummy1,void *dummy2 ){
 	CFURLRef url;
 	char buf[PATH_MAX],*e;
 
-	bbGCStartup();
 	bbThreadPreStartup();
+	bbGCStartup();
 	bbThreadStartup();
 	
 	getcwd( buf,PATH_MAX );
