@@ -73,6 +73,7 @@ Extern
 	Function bbObjectNewNC:Object(class:Byte Ptr) = "BBObject* bbObjectNewNC(BBClass*)!"
 	Function bbArrayNew1D:Object(typeTag:Byte Ptr, length:Int) = "BBArray* bbArrayNew1D(const char*, int)!"
 	Function bbArraySlice:Object( typeTag:Byte Ptr, _array:Object, _start:Int, _end:Int)="BBArray* bbArraySlice(const char *, BBArray*, int, int)!"
+	Function bbArrayNew1DStruct:Object(typeTag:Byte Ptr, length:Int, size:Short, init:Byte Ptr) = "BBArray* bbArrayNew1DStruct(const char*, int, unsigned short, BBArrayStructInit)!"
 	Function bbRefArrayCreate:Object(typeTag:Byte Ptr, dims:Int[])
 	
 	Function bbRefArrayLength:Int(array:Object, dim:Int = 0)
@@ -497,7 +498,9 @@ Function TypeIdForTag:TTypeId(ty$)
 			End If
 			Return id
 		Case ty.StartsWith(":") Or ty.StartsWith("@") Or ty.StartsWith("/") ' class/interface or struct or enum
-			Local i:Int = ty.FindLast(".")
+			Local prefix:String = ty
+			If ty.Contains("<") Then prefix = ty[..ty.Find("<")]
+			Local i:Int = prefix.FindLast(".")
 			If i <> -1 ty = ty[i + 1..] Else ty = ty[1..]
 			Return TTypeId.ForName(ty)
 		Case ty.StartsWith("*") ' pointer
@@ -556,16 +559,11 @@ Function TypeIdForTag:TTypeId(ty$)
 						Case Asc("(")
 							Local level:Int = 1
 							i:+1
-							While i < q.Length
-								If q[i] = Asc(",") Then
-									If level = 0 Then 
-										Exit
-									End If
-								Else If q[i] = Asc(")") Then
-									level :- 1
-								Else If q[i] = Asc("(") Then 
-									level :+ 1
-								EndIf
+							' Resume normal scanning at the return type. A generic
+							' return may itself contain commas between type arguments.
+							While i < q.Length And level
+								If q[i] = Asc(")") Then level :- 1
+								If q[i] = Asc("(") Then level :+ 1
 								i :+ 1
 							Wend
 						Default
@@ -3375,6 +3373,12 @@ Type TTypeId Extends TMember
 		Finally
 			ReflectionMutex.Unlock
 		End Try
+		If _dimensions = 1 And _elementType.IsStruct() Then
+			If dims And dims.Length <> 1 Then Throw "Array dimensions do not match type"
+			If dims Then length = dims[0]
+			If _elementType._size > 65535 Then Throw "Array element too large"
+			Return bbArrayNew1DStruct(tag, length, Short(_elementType._size), Null)
+		End If
 		If Not dims Then
 			If _dimensions <> 1 Then Throw "Array dimensions do not match type"
 			Return bbArrayNew1D(tag, length)
@@ -4552,7 +4556,9 @@ Type TTypeId Extends TMember
 					Return Null
 				EndIf
 			Else
-				Return TTypeId(_nameMap.ValueForKey(New TNameMapKey(name)))
+				Local exact:TTypeId = TTypeId(_nameMap.ValueForKey(New TNameMapKey(name)))
+				If exact Or name.Contains("::") Or Not name.EndsWith(">") Then Return exact
+				Return TTypeId(_genericNames.ValueForKey(New TNameMapKey(GenericName(name))))
 			EndIf
 		End Function
 	End Function
@@ -4660,6 +4666,35 @@ Type TTypeId Extends TMember
 		Return Self
 	End Method
 	
+	' Field tags use source spelling, while specialised classes can include
+	' module/source qualifiers, numeric array ranks and elided spaces.
+	Function GenericName:String(name:String)
+		Local result:String, start:Int
+		For Local i:Int = 0 Until name.Length
+			Select name[i]
+				Case Asc("<"), Asc(">"), Asc(",")
+					Local part:String = name[start..i].Trim()
+					Local scope:Int = part.FindLast("::")
+					If scope >= 0 Then part = part[scope+2..]
+					result :+ part.Replace("[1]", "[]") + name[i..i+1]
+					start = i+1
+			End Select
+		Next
+		Return result + name[start..].Trim()
+	End Function
+
+	Method RegisterGenericName()
+		If Not _name.EndsWith(">") Then Return
+		Local key:TNameMapKey = New TNameMapKey(GenericName(_name))
+		Local previous:Object = _genericNames.ValueForKey(key)
+		If previous And (Not TTypeId(previous) Or Not NamesEqual(TTypeId(previous)._name, _name)) Then
+			' Keep an ambiguous alias unresolved even if a third type arrives.
+			_genericNames.Insert(key, key)
+		Else
+			_genericNames.Insert(key, Self)
+		End If
+	End Method
+
 	Method InitClass:TTypeId(class:Byte Ptr) ' BBClass*
 		Local name:String = bbRefClassDebugScopeName(class)
 		Local modifierString:String
@@ -4681,6 +4716,7 @@ Type TTypeId Extends TMember
 		_size = SizeOf Byte Ptr Null
 		
 		_nameMap.Insert New TNameMapKey(_name), Self
+		RegisterGenericName()
 		_classMap.Insert class, Self
 		Return Self
 	End Method
@@ -4707,6 +4743,7 @@ Type TTypeId Extends TMember
 		_size = SizeOf Byte Ptr Null
 		
 		_nameMap.Insert New TNameMapKey(_name), Self
+		RegisterGenericName()
 		_interfaceMap.Insert ifc, Self
 		_interfaceClassMap.Insert _class, Self
 		Return Self
@@ -4947,6 +4984,7 @@ Type TTypeId Extends TMember
 	Field _isFlagsEnum:Byte
 	
 	Global _nameMap:TMap = New TMap
+	Global _genericNames:TMap = New TMap
 	Global _ccount:Int, _classMap:TPtrMap = New TPtrMap
 	Global _icount:Int, _interfaceMap:TPtrMap = New TPtrMap, _interfaceClassMap:TPtrMap = New TPtrMap
 	Global _scount:Int, _structMap:TPtrMap = New TPtrMap

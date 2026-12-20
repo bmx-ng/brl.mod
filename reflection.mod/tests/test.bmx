@@ -4,6 +4,7 @@ Framework BRL.StandardIO
 Import BRL.Reflection
 Import BRL.MaxUnit
 Import Collections.TreeMap
+Import Collections.ArrayList
 
 '------------------------------------------------------------
 ' Test fixtures to reflect over
@@ -78,7 +79,39 @@ End Type
 '------------------------------------------------------------
 New TTestSuite.run()
 
+Struct SReflectionPair
+	Field x:Double, y:Double
+End Struct
+
+Type TGenericFieldFixture
+	Field children:TArrayList<TGenericFieldFixture> = New TArrayList<TGenericFieldFixture>
+	Field indexed:TTreeMap<Int,String[]> = New TTreeMap<Int,String[]>
+	Field groups:TArrayList<TArrayList<Int>> = New TArrayList<TArrayList<Int>>
+End Type
+
 Type TReflectionBasicsTest Extends TTest
+	Method testStructArrayStorage() { test }
+		Local sample:SReflectionPair[] = New SReflectionPair[2]
+		sample[1].y = 12.5
+		Local model:TTypeId = TTypeId.ForObject(sample)
+		Local items:SReflectionPair[] = SReflectionPair[](model.NewArray(2))
+		AssertEquals(2, items.Length)
+		model.SetArrayElement(items, 1, model.GetBoxedArrayElement(sample, 1))
+		AssertEquals(True, items[0].y = 0 And items[1].y = 12.5)
+	End Method
+
+	Method testGenericFieldTypes() { test }
+		Local record:TGenericFieldFixture = New TGenericFieldFixture
+		Local model:TTypeId = TTypeId.ForObject(record)
+		For Local name:String = EachIn ["children", "indexed", "groups"]
+			Local f:TField = model.FindField(name)
+			AssertNotNull(f)
+			AssertEquals(True, f.TypeId() = TTypeId.ForObject(f.Get(record)))
+		Next
+		AssertEquals(True, TTypeId.ForName("TTreeMap<Int, String[]>") = TTypeId.ForObject(record.indexed))
+		AssertEquals(True, TTypeId.ForName("TArrayList<TArrayList<Int>>") = TTypeId.ForObject(record.groups))
+	End Method
+
 	Method testTypeIdBasics() { test }
 		Local ti:TTypeId = TTypeId.ForName("TReflFixture")
 		AssertNotNull(ti)
@@ -364,6 +397,16 @@ Type TArrayReflectionTest Extends TTest
 End Type
 
 Type TFunctionAndMethodTypesTest Extends TTest
+	Method testCallbackWithGenericReturn() { test }
+		Local map:TTreeMap<String,Int> = New TTreeMap<String,Int>
+		Local signature:TTypeId = TypeIdForTag("(!(i,$):TTreeMap<string,int>,i)")
+		Local args:TTypeId[] = signature.ArgTypes()
+		AssertEquals(2, args.Length)
+		AssertEquals(2, args[0].ArgTypes().Length)
+		AssertEquals(True, args[0].ReturnType() = TTypeId.ForObject(map))
+		AssertEquals(True, args[1] = IntTypeId)
+	End Method
+
 	Method testFunctionTypeModel() { test }
 		' Build a function type: Int(Int,Int)
 		Local ft:TTypeId = IntTypeId.FunctionType([IntTypeId, IntTypeId])
