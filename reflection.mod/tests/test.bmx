@@ -397,6 +397,16 @@ Type TArrayReflectionTest Extends TTest
 End Type
 
 Type TFunctionAndMethodTypesTest Extends TTest
+	Method testCallbackWithGenericReturn() { test }
+		Local map:TTreeMap<String,Int> = New TTreeMap<String,Int>
+		Local signature:TTypeId = TypeIdForTag("(!(i,$):TTreeMap<string,int>,i)")
+		Local args:TTypeId[] = signature.ArgTypes()
+		AssertEquals(2, args.Length)
+		AssertEquals(2, args[0].ArgTypes().Length)
+		AssertEquals(True, args[0].ReturnType() = TTypeId.ForObject(map))
+		AssertEquals(True, args[1] = IntTypeId)
+	End Method
+
 	Method testFunctionTypeModel() { test }
 		' Build a function type: Int(Int,Int)
 		Local ft:TTypeId = IntTypeId.FunctionType([IntTypeId, IntTypeId])

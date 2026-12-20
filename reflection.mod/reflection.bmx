@@ -559,16 +559,11 @@ Function TypeIdForTag:TTypeId(ty$)
 						Case Asc("(")
 							Local level:Int = 1
 							i:+1
-							While i < q.Length
-								If q[i] = Asc(",") Then
-									If level = 0 Then 
-										Exit
-									End If
-								Else If q[i] = Asc(")") Then
-									level :- 1
-								Else If q[i] = Asc("(") Then 
-									level :+ 1
-								EndIf
+							' Resume normal scanning at the return type. A generic
+							' return may itself contain commas between type arguments.
+							While i < q.Length And level
+								If q[i] = Asc(")") Then level :- 1
+								If q[i] = Asc("(") Then level :+ 1
 								i :+ 1
 							Wend
 						Default
