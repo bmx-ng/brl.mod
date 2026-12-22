@@ -2,6 +2,7 @@
 #include <brl.mod/blitz.mod/blitz.h>
 #include <pub.mod/macos.mod/macos.h>
 #import <AppKit/AppKit.h>
+#include <limits.h>
 
 void __bb_brl_appstub_appstub();
 
@@ -38,6 +39,11 @@ static int app_argc;
 static char **app_argv;
 
 static NSMutableArray *_appArgs;
+
+static void appStartupError( const char *message ){
+	fprintf( stderr,"BlitzMax startup: %s\n",message );
+	exit( EXIT_FAILURE );
+}
 
 static void createAppMenu( NSString *appName ){
 
@@ -201,13 +207,21 @@ void bbFlushAutoreleasePool(){
 
 -(void)applicationDidFinishLaunching:(NSNotification*)notification{
 	int i;
-	app_argc=[_appArgs count];
-	app_argv=(char**)malloc( (app_argc+1)*sizeof(char*) );
+	NSUInteger count=[_appArgs count];
+	NSStringEncoding encoding=[NSString defaultCStringEncoding];
+	if( count>INT_MAX || count>(size_t)-1/sizeof(char*)-1 ){
+		appStartupError( "Too many application arguments" );
+	}
+	app_argc=(int)count;
+	app_argv=(char**)malloc( (count+1)*sizeof(char*) );
+	if( !app_argv ) appStartupError( "Unable to allocate application arguments" );
 	for( i=0;i<app_argc;++i ){
 		NSString *t=[_appArgs objectAtIndex:i];
-		char *p=(char*)malloc( [t length]+1 );
-		strcpy( p,[t cString] );
-		app_argv[i]=p;
+		const char *p=[t cStringUsingEncoding:encoding];
+		if( !p ) appStartupError( "Unable to encode application argument" );
+		// Duplicate encoded bytes, not NSString's UTF-16 code-unit count.
+		app_argv[i]=strdup( p );
+		if( !app_argv[i] ) appStartupError( "Unable to allocate application argument" );
 	}
 	app_argv[i]=0;
 	[_appArgs release];
@@ -251,7 +265,10 @@ int main( int argc,char *argv[] ){
 			[NSApp setDelegate:[[BlitzMaxAppDelegate alloc] init]];
 			
 			_appArgs=[[NSMutableArray arrayWithCapacity:10] retain];
-			[_appArgs addObject:[NSString stringWithCString:argv[0]] ];
+			NSString *arg0=argc>0 && argv && argv[0]
+				? [NSString stringWithCString:argv[0] encoding:[NSString defaultCStringEncoding]] : nil;
+			if( !arg0 ) appStartupError( "Unable to decode executable argument" );
+			[_appArgs addObject:arg0];
 				
 			[NSApp run];
 		}else{
