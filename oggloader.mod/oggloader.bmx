@@ -64,6 +64,10 @@ Type TAudioSampleLoaderOGG Extends TAudioSampleLoader
 ?
 		Local size=samples*2*channels
 		Local sample:TAudioSample=TAudioSample.Create( samples,freq,format )
+		If Not sample
+			Read_Ogg( ogg,Null,0 )
+			Return
+		EndIf
 
 		'negative amounts indicate an error, 0 = EOF, >0 = amount of bytes
 		Local bytesRead:Int = Read_Ogg( ogg,sample.samples,size )

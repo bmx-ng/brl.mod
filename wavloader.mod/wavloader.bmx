@@ -40,6 +40,7 @@ Type TAudioSampleLoaderWAV Extends TAudioSampleLoader
 		If ReadTag( stream )<>"fmt " Return
 
 		Local w_len2=stream.ReadInt()
+		If w_len2<16 Return
 		
 		Local w_comp=stream.ReadShort()
 		If w_comp<>1 Return
@@ -71,13 +72,16 @@ Type TAudioSampleLoaderWAV Extends TAudioSampleLoader
 			Local tag:String=Readtag( stream )
 			If tag<>"data"
 				Local sz=stream.ReadInt()
+				If sz<0 Return
 				stream.SkipBytes( sz )
 				Continue
 			EndIf
 
 			Local w_sizebytes=stream.ReadInt()
+			If w_sizebytes<0 Return
 			Local length=w_sizebytes/BytesPerSample[format],hertz=w_hz
 			Local t:TAudioSample=TAudioSample.Create( length,hertz,format )
+			If Not t Return
 
 			stream.ReadBytes t.samples,w_sizebytes
 
