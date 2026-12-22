@@ -85,6 +85,7 @@ Type TAudioSample
 		If Long(Size_T(capacity))<>capacity Return Null
 		Local t:TAudioSample = New TAudioSample
 		t.samples = MemAlloc( Size_T(capacity) )
+		If capacity>0 And Not t.samples Return Null
 		t.length = length
 		t.hertz = hertz
 		t.format = format
