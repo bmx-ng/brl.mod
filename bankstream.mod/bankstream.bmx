@@ -95,11 +95,37 @@ Function CreateBankStream:TBankStream( bank:TBank )
 	Return TBankStream.Create( bank )
 End Function
 
+Private
+
+Type TModeBankStream Extends TBankStream
+	Field _readable:Int,_writeMode:Int
+
+	Method Read:Long(buf:Byte Ptr,count:Long) Override
+		If Not _readable Return 0
+		Return Super.Read(buf,count)
+	End Method
+
+	Method Write:Long(buf:Byte Ptr,count:Long) Override
+		If Not _writeMode Or count<=0 Return 0
+		If _writeMode=WRITE_MODE_APPEND _pos=Long(_bank.Size())
+		Return Super.Write(buf,count)
+	End Method
+End Type
+
+Public
+
 Type TBankStreamFactory Extends TStreamFactory
 
 	Method CreateStream:TBankStream( url:Object,proto:String,path:String,readable:Int,writeMode:Int ) Override
 		Local bank:TBank=TBank(url)
-		If bank Return CreateBankStream( bank )
+		If bank Then
+			Local stream:TModeBankStream=New TModeBankStream
+			stream._bank=bank
+			stream._readable=readable
+			stream._writeMode=writeMode
+			If writeMode=WRITE_MODE_APPEND stream._pos=Long(bank.Size())
+			Return stream
+		End If
 	End Method
 	
 End Type
