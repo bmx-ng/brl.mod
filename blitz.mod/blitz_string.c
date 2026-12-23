@@ -1475,16 +1475,16 @@ BBChar *bbStringToWStringBuffer( BBString *str, BBChar * buf, size_t * length ){
 }
 
 unsigned char *bbStringToUTF8String( BBString *str ){
-	int len=str->length;
-	size_t buflen = len * 4 + 1;
-	unsigned char *buf=(unsigned char*)bbMemAlloc( buflen );
-	return bbStringToUTF8StringBuffer(str, buf, &buflen);
+	return bbStringToUTF8StringLen(str, NULL);
 }
 
 unsigned char *bbStringToUTF8StringLen( BBString *str, size_t * length ){
-	int len=str->length;
-	size_t buflen = len * 4 + 1;
+	if( str->length<0 || (size_t)str->length>(SIZE_MAX-1)/4 ){
+		bbExThrowCString( "UTF-8 output is too large" );
+	}
+	size_t buflen = (size_t)str->length * 4 + 1;
 	unsigned char *buf=(unsigned char*)bbMemAlloc( buflen );
+	if( !buf ) bbExThrowCString( "Unable to allocate UTF-8 output" );
 	bbStringToUTF8StringBuffer(str, buf, &buflen);
 	if (length != NULL) {
 		*length = buflen;
