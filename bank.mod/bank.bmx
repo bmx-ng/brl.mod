@@ -335,7 +335,7 @@ Type TBank
 	returns: A static bank that references the specified offset and size.
 	End Rem
 	Method Window:TBank(offset:Size_T, size:Size_T)
-		Assert offset>=0 And offset + size<_size Else "Illegal bank offset"
+		If offset>_size Or size>_size-offset Throw "Illegal bank offset"
 		Local bank:TBank = CreateStatic(_buf + offset, size)
 		bank._source = Self
 		Return bank
@@ -346,6 +346,7 @@ Type TBank
 	returns: A static bank that references the specified offset and size.
 	End Rem
 	Method Window:TBank(offset:Int, size:Int)
+		If offset<0 Or size<0 Throw "Illegal bank offset"
 		Return Window(Size_T(offset), Size_T(size))
 	End Method
 	
@@ -538,13 +539,10 @@ about:
 in @dst_bank.
 End Rem
 Function CopyBank( src_bank:TBank,src_offset:Size_T,dst_bank:TBank,dst_offset:Size_T,count:Size_T )
-	Assert..
-	count>=0 And..
-	src_offset>=0 And..
-	dst_offset>=0 And..
-	src_offset+count<=src_bank.Size() And..
-	dst_offset+count<=dst_bank.size() Else "Illegal range for CopyBank"
-	MemCopy( dst_bank.Buf()+dst_offset,src_bank.Buf()+src_offset,count )
+	Local src_size:Size_T=src_bank.Size(),dst_size:Size_T=dst_bank.Size()
+	If src_offset>src_size Or count>src_size-src_offset Or..
+		dst_offset>dst_size Or count>dst_size-dst_offset Throw "Illegal range for CopyBank"
+	If count MemCopy( dst_bank.Buf()+dst_offset,src_bank.Buf()+src_offset,count )
 End Function
 
 Rem
