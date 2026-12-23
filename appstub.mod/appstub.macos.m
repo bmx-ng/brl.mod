@@ -2,6 +2,8 @@
 #include <brl.mod/blitz.mod/blitz.h>
 #include <pub.mod/macos.mod/macos.h>
 #import <AppKit/AppKit.h>
+#include <limits.h>
+#include <stdio.h>
 
 void __bb_brl_appstub_appstub();
 
@@ -37,7 +39,7 @@ void bbRegisterAppOpenFileHook(BBAppOpenFileHook hook) {
 static int app_argc;
 static char **app_argv;
 
-static NSMutableArray *_appArgs;
+static NSMutableArray *startupFiles;
 
 static void createAppMenu( NSString *appName ){
 
@@ -79,7 +81,7 @@ static void createAppMenu( NSString *appName ){
 	[appMenu addItemWithTitle:title action:@selector(hide:) keyEquivalent:@"h"];
 
 	item=(NSMenuItem*)[appMenu addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:) keyEquivalent:@"h"];
-	[item setKeyEquivalentModifierMask:(NSAlternateKeyMask|NSCommandKeyMask)];
+	[item setKeyEquivalentModifierMask:NSEventModifierFlagOption | NSEventModifierFlagCommand];
 	
 	[appMenu addItemWithTitle:@"Show All" action:@selector(unhideAllApplications:) keyEquivalent:@""];
 	
@@ -126,11 +128,13 @@ static void createAppMenu( NSString *appName ){
 	[windowMenu release];
 }
 
-static void run(){
-
-	signal( SIGPIPE,SIG_IGN );
-	
-	bbStartup( app_argc,app_argv,0,0 );
+static void run(int argc, char **argv) {
+	signal(SIGPIPE, SIG_IGN);
+	bbStartup(argc, argv, 0, 0);
+	if (argv != app_argv) {
+		for (int i = app_argc; i < argc; ++i) free(argv[i]);
+		free(argv);
+	}
 
 	__bb_brl_appstub_appstub();
 	
@@ -141,8 +145,7 @@ void bbFlushAutoreleasePool(){
 	// nothing to do here.
 }
 
-@interface BlitzMaxAppDelegate : NSObject{
-}
+@interface BlitzMaxAppDelegate : NSObject <NSApplicationDelegate>
 @end
 
 @implementation BlitzMaxAppDelegate
@@ -176,8 +179,8 @@ void bbFlushAutoreleasePool(){
 }
 
 -(BOOL)application:(NSApplication*)app openFile:(NSString*)path{
-	if (_appArgs) {
-		[_appArgs addObject:path];
+	if (startupFiles) {
+		[startupFiles addObject:path];
 	}
 
 	if (g_openFileHooks) {
@@ -200,22 +203,38 @@ void bbFlushAutoreleasePool(){
 }
 
 -(void)applicationDidFinishLaunching:(NSNotification*)notification{
-	int i;
-	app_argc=[_appArgs count];
-	app_argv=(char**)malloc( (app_argc+1)*sizeof(char*) );
-	for( i=0;i<app_argc;++i ){
-		NSString *t=[_appArgs objectAtIndex:i];
-		char *p=(char*)malloc( [t length]+1 );
-		strcpy( p,[t cString] );
-		app_argv[i]=p;
+	// Keep argv intact and append the launch documents as UTF-8.
+	NSUInteger fileCount = [startupFiles count];
+	int argc = app_argc;
+	char **argv = app_argv;
+	if (fileCount) {
+		// AppArgs uses an int count and an unsigned-int allocation size.
+		if (fileCount > (NSUInteger)(INT_MAX - argc) ||
+			(NSUInteger)argc + fileCount > (UINT_MAX - BBARRAYSIZE(0, 1)) / sizeof(BBString *)) {
+			fputs("BlitzMax startup: too many arguments and open files.\n", stderr);
+			exit(EXIT_FAILURE);
+		}
+		argv = malloc(((size_t)argc + fileCount + 1) * sizeof(*argv));
+		if (!argv) {
+			fputs("BlitzMax startup: unable to allocate arguments.\n", stderr);
+			exit(EXIT_FAILURE);
+		}
+		memcpy(argv, app_argv, argc * sizeof(*argv));
+		for (NSString *path in startupFiles) {
+			const char *file = [path UTF8String];
+			if (!file || !(argv[argc] = strdup(file))) {
+				fputs("BlitzMax startup: unable to copy a document path.\n", stderr);
+				exit(EXIT_FAILURE);
+			}
+			++argc;
+		}
+		argv[argc] = NULL;
 	}
-	app_argv[i]=0;
-	[_appArgs release];
-	_appArgs=nil;
+	[startupFiles release];
+	startupFiles = nil;
 
 	[NSApp activateIgnoringOtherApps:YES];
-	
-	run();
+	run(argc, argv);
 }
 @end
 
@@ -250,8 +269,7 @@ int main( int argc,char *argv[] ){
 		
 			[NSApp setDelegate:[[BlitzMaxAppDelegate alloc] init]];
 			
-			_appArgs=[[NSMutableArray arrayWithCapacity:10] retain];
-			[_appArgs addObject:[NSString stringWithCString:argv[0]] ];
+			startupFiles = [[NSMutableArray alloc] init];
 				
 			[NSApp run];
 		}else{
@@ -259,7 +277,7 @@ int main( int argc,char *argv[] ){
 			//
 			free( app_file );
 	
-			run();
+			run(argc, argv);
 		}
 	
 	}
