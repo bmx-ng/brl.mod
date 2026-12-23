@@ -37,7 +37,7 @@ Type TBank
 	
 	Method Delete()
 		Assert Not _locked
-		If _capacity>=0 And Not _static MemFree _buf, True
+		If Not _static And Not _source MemFree _buf, True
 	End Method
 
 	Rem
@@ -115,7 +115,8 @@ Type TBank
 			If n<size n=size
 			Local tmp:Byte Ptr=MemAlloc(n, True)
 			MemCopy tmp,_buf,_size
-			MemFree _buf, True
+			If Not _source MemFree _buf, True
+			_source=Null
 			_capacity=n
 			_buf=tmp
 		EndIf
@@ -333,11 +334,26 @@ Type TBank
 	Rem
 	bbdoc: Creates a virtual window into the bank.
 	returns: A static bank that references the specified offset and size.
+	about: If the source bank reallocates, the window retains its original allocation.
 	End Rem
 	Method Window:TBank(offset:Size_T, size:Size_T)
 		Assert offset>=0 And offset + size<_size Else "Illegal bank offset"
-		Local bank:TBank = CreateStatic(_buf + offset, size)
-		bank._source = Self
+		Local buf:Byte Ptr=_buf
+		If offset buf:+offset
+		Local bank:TBank = CreateStatic(buf, size)
+		If Not _static And Not _source Then
+			' Share ownership only when an allocation first acquires a window.
+			Local storage:TBank=New TBank
+			storage._buf=_buf
+			storage._size=_size
+			storage._capacity=_capacity
+			_source=storage
+		End If
+		If _source Then
+			bank._source=_source
+		Else
+			bank._source=Self
+		End If
 		Return bank
 	End Method
 
