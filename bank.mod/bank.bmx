@@ -101,6 +101,7 @@ Type TBank
 	bbdoc: Resize a bank
 	End Rem
 	Method Resize( size:Int )
+		If size<0 Throw "Illegal bank size"
 		Resize(Size_T(size))
 	End Method
 	
@@ -108,13 +109,14 @@ Type TBank
 	bbdoc: Resize a bank
 	End Rem
 	Method Resize( size:Size_T )
-		Assert _locked=0 Else "Locked banks cannot be resize"
-		Assert _static=0 Else "Static banks cannot be resized"
+		If _locked Throw "Locked banks cannot be resized"
+		If _static Throw "Static banks cannot be resized"
 		If size>_capacity
-			Local n:Size_T=_capacity*3/2
-			If n<size n=size
+			Local n:Size_T=_capacity+_capacity/2
+			If n<_capacity Or n<size n=size
 			Local tmp:Byte Ptr=MemAlloc(n, True)
-			MemCopy tmp,_buf,_size
+			If Not tmp Throw "Unable to resize bank"
+			If _size MemCopy tmp,_buf,_size
 			MemFree _buf, True
 			_capacity=n
 			_buf=tmp
@@ -385,6 +387,7 @@ Type TBank
 	Function Create:TBank( size:Size_T )
 		Local bank:TBank=New TBank
 		bank._buf=MemAlloc( size, True )
+		If size And Not bank._buf Throw "Unable to allocate bank"
 		bank._size=size
 		bank._capacity=size
 		Return bank
@@ -395,7 +398,7 @@ Type TBank
 	returns: A new TBank object with an initial size of @size
 	End Rem
 	Function Create:TBank( size:Int )
-		Assert size>=0 Else "Illegal bank size"
+		If size<0 Throw "Illegal bank size"
 		Return Create(Size_T(size))
 	End Function
 	
@@ -415,7 +418,7 @@ Type TBank
 	bbdoc: Create a bank from an existing block of memory
 	End Rem
 	Function CreateStatic:TBank( buf:Byte Ptr,size:Int )
-		Assert size>=0 Else "Illegal bank size"
+		If size<0 Throw "Illegal bank size"
 		Return CreateStatic(buf, Size_T(size))
 	End Function
 
