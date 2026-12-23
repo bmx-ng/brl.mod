@@ -523,7 +523,13 @@ QSORTARRAY( WPARAM,qsort_w )
 QSORTARRAY( LPARAM,qsort_x )
 #endif
 #undef LESSTHAN
-#define LESSTHAN(X,Y) ((*X)->clas->Compare(*(X),*(Y))<0)
+static int arrayObjectCompare( BBObject *x,BBObject *y ){
+	if( x==y ) return 0;
+	if( x==&bbNullObject ) return -1;
+	if( y==&bbNullObject ) return 1;
+	return x->clas->Compare(x,y);
+}
+#define LESSTHAN(X,Y) (arrayObjectCompare(*(X),*(Y))<0)
 QSORTARRAY( BBObject*,qsort_obj )
 #undef LESSTHAN
 #define LESSTHAN(X,Y) (*(X)>*(Y))
@@ -543,7 +549,7 @@ QSORTARRAY( WPARAM,qsort_w_d )
 QSORTARRAY( LPARAM,qsort_x_d )
 #endif
 #undef LESSTHAN
-#define LESSTHAN(X,Y) ((*X)->clas->Compare(*(X),*(Y))>0)
+#define LESSTHAN(X,Y) (arrayObjectCompare(*(X),*(Y))>0)
 QSORTARRAY( BBObject*,qsort_obj_d )
 
 void bbArraySort( BBArray *arr,int ascending ){
