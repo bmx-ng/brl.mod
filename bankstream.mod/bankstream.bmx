@@ -36,33 +36,45 @@ Type TBankStream Extends TStream
 	End Method
 
 	Method Seek:Long( pos:Long, whence:Int = SEEK_SET_ ) Override
-		If whence = SEEK_SET_ Then
-			If pos<0 pos=0 Else If pos>_bank.Size() pos=_bank.Size()
-		ElseIf whence = SEEK_END_ Then
-			If pos>=0 Then
-				pos = _bank.Size()
-			Else
-				pos = _bank.Size() + pos
-				If pos < 0 Then
-					pos = 0
-				End If
-			End If
+		Local size:Long=Long(_bank.Size()),base:Long
+		If size<0 Return -1
+		Select whence
+			Case SEEK_SET_
+				base=0
+			Case SEEK_CUR_
+				base=_pos
+			Case SEEK_END_
+				base=size
+			Default
+				Return -1
+		End Select
+		If base<0 base=0 Else If base>size base=size
+		If pos < -base Then
+			pos=0
+		Else If pos>size-base Then
+			pos=size
+		Else
+			pos=base+pos
 		End If
 		_pos=pos
 		Return _pos
 	End Method
 	
 	Method Read:Long( buf:Byte Ptr,count:Long ) Override
-		If count<=0 Or _pos>=_bank.Size() Return 0
-		If _pos+count>_bank.Size() count=_bank.Size()-_pos
+		Local size:Size_T=_bank.Size()
+		If count<=0 Or _pos<0 Or ULong(_pos)>=ULong(size) Return 0
+		If ULong(count)>ULong(size)-ULong(_pos) count=Long(ULong(size)-ULong(_pos))
 		MemCopy buf,_bank.Buf()+_pos,Size_T(count)
 		_pos:+count
 		Return count
 	End Method
 
 	Method Write:Long( buf:Byte Ptr,count:Long ) Override
-		If count<=0 Or _pos>_bank.Size() Return 0
-		If _pos+count>_bank.Size() _bank.Resize Size_T(_pos+count)
+		If count<=0 Or _pos<0 Or ULong(_pos)>ULong(_bank.Size()) Return 0
+		If count>$7fffffffffffffff:Long-_pos Return 0
+		Local endPos:Long=_pos+count
+		If ULong(endPos)>ULong(Size_T(-1)) Return 0
+		If ULong(endPos)>ULong(_bank.Size()) _bank.Resize Size_T(endPos)
 		MemCopy _bank.Buf()+_pos,buf,Size_T(count)
 		_pos:+count
 		Return count
