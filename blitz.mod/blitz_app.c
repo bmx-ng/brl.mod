@@ -68,6 +68,7 @@ BBString *bbReadStdin(){
 #if __APPLE__
 
 #include <CoreFoundation/CoreFoundation.h>
+#include <TargetConditionals.h>
 
 #include <mach/mach_time.h>
 
@@ -611,7 +612,11 @@ void bbStartup( int argc,char *argv[],void *dummy1,void *dummy2 ){
 	p=(BBString**)BBARRAYDATA( bbAppArgs,1 );
 	
 	for( k=0;k<argc;++k ){
+#if defined(__APPLE__) && TARGET_OS_OSX
+		BBString *arg=bbStringFromUTF8String( (const unsigned char*)argv[k] );
+#else
 		BBString *arg=bbStringFromCString( argv[k] );
+#endif
 		BBINCREFS( arg );
 		*p++=arg;
 	}
