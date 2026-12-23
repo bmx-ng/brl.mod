@@ -263,6 +263,9 @@ static void bbStringFree( BBObject *o ){
 
 BBString *bbStringNew( int len ){
 	BBString *str;
+	if( len<0 || (size_t)len>(UINT_MAX-sizeof(BBString))/sizeof(BBChar) ){
+		bbExThrowCString( "String size is too large" );
+	}
 	if( !len ) return &bbEmptyString;
 	str=(BBString*)bbGCAllocObject( sizeof(BBString)+len*sizeof(BBChar),(BBClass*)&bbStringClass,BBGC_ATOMIC );
 	str->hash=0;
