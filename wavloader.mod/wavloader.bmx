@@ -64,6 +64,9 @@ Type TAudioSampleLoaderWAV Extends TAudioSampleLoader
 		Default
 			Return
 		End Select
+		If format<0 Or format>=BytesPerSample.length Return
+		Local frameBytes:Int=BytesPerSample[format]
+		If frameBytes<=0 Return
 
 		If w_len2>16 stream.SkipBytes( w_len2-16 )
 		
@@ -79,7 +82,7 @@ Type TAudioSampleLoaderWAV Extends TAudioSampleLoader
 
 			Local w_sizebytes=stream.ReadInt()
 			If w_sizebytes<0 Return
-			If w_sizebytes Mod BytesPerSample[format] Return
+			If w_sizebytes Mod frameBytes Return
 			Local dataPos:Long=stream.Pos(),streamSize:Long=stream.Size()
 			If dataPos<0 Return
 			If streamSize>0
@@ -89,7 +92,7 @@ Type TAudioSampleLoaderWAV Extends TAudioSampleLoader
 				stream.SkipBytes( w_sizebytes )
 				If stream.Seek( dataPos )<>dataPos Return
 			EndIf
-			Local length=w_sizebytes/BytesPerSample[format],hertz=w_hz
+			Local length=w_sizebytes/frameBytes,hertz=w_hz
 			Local t:TAudioSample=TAudioSample.Create( length,hertz,format )
 			If Not t Return
 

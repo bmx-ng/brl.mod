@@ -80,8 +80,10 @@ Type TAudioSample
 	returns: A new audio sample object
 	end rem
 	Function Create:TAudioSample( length:Int,hertz:Int,format:Int )
-		If length<0 Or format<SF_MONO8 Or format>SF_STEREO16BE Return Null
-		Local capacity:Long = Long(length)*BytesPerSample[format]
+		If length<0 Or format<0 Or format>=BytesPerSample.length Return Null
+		Local frameBytes:Int = BytesPerSample[format]
+		If frameBytes<=0 Return Null
+		Local capacity:Long = Long(length)*frameBytes
 		If Long(Size_T(capacity))<>capacity Return Null
 		Local t:TAudioSample = New TAudioSample
 		t.samples = MemAlloc( Size_T(capacity) )
