@@ -126,16 +126,22 @@ Type TBank
 	bbdoc: Read bytes from a stream into a bank
 	end rem
 	Method Read:Long( stream:TStream,offset:Long,count:Long )
-		Assert offset>=0 And offset<=_size-count Else "Illegal bank offset"
-		Return stream.Read( _buf+offset,count )
+		If offset<0 Or count<0 Or ULong(offset)>ULong(_size) Throw "Illegal bank offset"
+		Local bankOffset:Size_T=Size_T(offset)
+		If ULong(count)>ULong(_size-bankOffset) Throw "Illegal bank offset"
+		If Not count Return 0
+		Return stream.Read( _buf+bankOffset,count )
 	End Method
 	
 	Rem
 	bbdoc: Write bytes in a bank to a stream
 	end rem
 	Method Write:Long( stream:TStream,offset:Long,count:Long )
-		Assert offset>=0 And offset<=_size-count Else "Illegal bank offset"
-		Return stream.Write( _buf+offset,count )
+		If offset<0 Or count<0 Or ULong(offset)>ULong(_size) Throw "Illegal bank offset"
+		Local bankOffset:Size_T=Size_T(offset)
+		If ULong(count)>ULong(_size-bankOffset) Throw "Illegal bank offset"
+		If Not count Return 0
+		Return stream.Write( _buf+bankOffset,count )
 	End Method
 
 	Rem
@@ -816,7 +822,7 @@ bbdoc: Read bytes from a Stream to a Bank
 returns: The number of bytes successfully read from the Stream
 End Rem
 Function ReadBank:Long( bank:TBank,stream:TStream,offset:Int,count:Long )
-	Return ReadBank(bank, stream, Size_T(offset), count)
+	Return bank.Read(stream, Long(offset), count)
 End Function
 
 Rem
@@ -832,7 +838,7 @@ bbdoc: Write bytes from a Bank To a Stream
 returns: The number of bytes successfully written to the Stream
 end rem
 Function WriteBank:Long( bank:TBank,stream:TStream,offset:Int,count:Long )
-	Return WriteBank(bank, stream, Size_T(offset), count)
+	Return bank.Write(stream, Long(offset), count)
 End Function
 
 Rem
