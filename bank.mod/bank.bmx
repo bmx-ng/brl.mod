@@ -21,6 +21,44 @@ ModuleInfo "History: Fixed Read/Write using ReadBytes/WriteBytes"
 
 Import BRL.Stream
 
+Private
+
+' Keep both field reads together so the compiler can reuse Self.
+' This local value borrows the buffer for one access only.
+Struct _SBankView
+	Field buf:Byte Ptr
+	Field size:Size_T
+
+	Method New(bank:TBank) NoDebug
+		buf=bank._buf
+		size=bank._size
+	End Method
+End Struct
+
+' Typed error handlers let accessors tail-call the failure path without a call frame.
+' Keep the function pointers so the compiler does not inline exception setup.
+Function _ThrowBankOffsetInt:Int()
+	Throw "Illegal bank offset"
+End Function
+Global _BankOffsetErrorInt:Int()=_ThrowBankOffsetInt
+
+Function _ThrowBankOffsetLong:Long()
+	Throw "Illegal bank offset"
+End Function
+Global _BankOffsetErrorLong:Long()=_ThrowBankOffsetLong
+
+Function _ThrowBankOffsetFloat:Float()
+	Throw "Illegal bank offset"
+End Function
+Global _BankOffsetErrorFloat:Float()=_ThrowBankOffsetFloat
+
+Function _ThrowBankOffsetDouble:Double()
+	Throw "Illegal bank offset"
+End Function
+Global _BankOffsetErrorDouble:Double()=_ThrowBankOffsetDouble
+
+Public
+
 Rem
 bbdoc: Memory bank
 end rem
@@ -151,7 +189,7 @@ Type TBank
 	returns: The byte value at the specified byte offset within the bank
 	End Rem
 	Method PeekByte:Int( offset:Size_T )
-		Assert offset>=0 And offset<_size Else "Illegal bank offset"
+		If offset>=_size Return _BankOffsetErrorInt()
 		Return _buf[offset]
 	End Method
 
@@ -166,7 +204,10 @@ Type TBank
 	bbdoc: Poke a byte into a bank
 	End Rem
 	Method PokeByte( offset:Size_T,value:Int )
-		Assert offset>=0 And offset<_size Else "Illegal bank offset"
+		If offset>=_size Then
+			_BankOffsetErrorInt()
+			Return
+		End If
 		_buf[offset]=value
 	End Method
 
@@ -183,7 +224,8 @@ Type TBank
 	returns: The short value at the specified byte offset within the bank
 	End Rem
 	Method PeekShort:Int( offset:Size_T )
-		Assert offset>=0 And offset<_size-1 Else "Illegal bank offset"
+		Local size:Size_T=_size
+		If size<2 Or offset>size-2 Return _BankOffsetErrorInt()
 		Return (Short Ptr(_buf+offset))[0]
 	End Method
 
@@ -198,7 +240,11 @@ Type TBank
 	bbdoc: Poke a short into a bank
 	End Rem
 	Method PokeShort( offset:Size_T,value:Int )
-		Assert offset>=0 And offset<_size-1 Else "Illegal bank offset"
+		Local size:Size_T=_size
+		If size<2 Or offset>size-2 Then
+			_BankOffsetErrorInt()
+			Return
+		End If
 		(Short Ptr(_buf+offset))[0]=value
 	End Method
 
@@ -215,8 +261,9 @@ Type TBank
 	returns: The int value at the specified byte offset within the bank
 	End Rem
 	Method PeekInt:Int( offset:Size_T )
-		Assert offset>=0 And offset<_size-3 Else "Illegal bank offset"
-		Return (Int Ptr(_buf+offset))[0]
+		Local view:_SBankView=New _SBankView(Self)
+		If view.size<4 Or offset>view.size-4 Return _BankOffsetErrorInt()
+		Return (Int Ptr(view.buf+offset))[0]
 	End Method
 
 	Rem
@@ -230,8 +277,12 @@ Type TBank
 	bbdoc: Poke an int into a bank
 	End Rem
 	Method PokeInt( offset:Size_T,value:Int )
-		Assert offset>=0 And offset<_size-3 Else "Illegal bank offset"
-		(Int Ptr(_buf+offset))[0]=value
+		Local view:_SBankView=New _SBankView(Self)
+		If view.size<4 Or offset>view.size-4 Then
+			_BankOffsetErrorInt()
+			Return
+		End If
+		(Int Ptr(view.buf+offset))[0]=value
 	End Method
 
 	Rem
@@ -247,7 +298,8 @@ Type TBank
 	returns: The long value at the specified byte offset within the bank
 	End Rem
 	Method PeekLong:Long( offset:Size_T )
-		Assert offset>=0 And offset<_size-7 Else "Illegal bank offset"
+		Local size:Size_T=_size
+		If size<8 Or offset>size-8 Return _BankOffsetErrorLong()
 		Return (Long Ptr(_buf+offset))[0]
 	End Method
 
@@ -262,7 +314,11 @@ Type TBank
 	bbdoc: Poke a long value into a bank
 	End Rem
 	Method PokeLong( offset:Size_T,value:Long )
-		Assert offset>=0 And offset<_size-7 Else "Illegal bank offset"
+		Local size:Size_T=_size
+		If size<8 Or offset>size-8 Then
+			_BankOffsetErrorInt()
+			Return
+		End If
 		(Long Ptr(_buf+offset))[0]=value
 	End Method
 	
@@ -279,7 +335,8 @@ Type TBank
 	returns: The float value at the specified byte offset within the bank
 	End Rem
 	Method PeekFloat:Float( offset:Size_T )
-		Assert offset>=0 And offset<_size-3 Else "Illegal bank offset"
+		Local size:Size_T=_size
+		If size<4 Or offset>size-4 Return _BankOffsetErrorFloat()
 		Return (Float Ptr(_buf+offset))[0]
 	End Method
 
@@ -294,7 +351,11 @@ Type TBank
 	bbdoc: Poke a float value into a bank
 	End Rem
 	Method PokeFloat( offset:Size_T,value:Float )
-		Assert offset>=0 And offset<_size-3 Else "Illegal bank offset"
+		Local size:Size_T=_size
+		If size<4 Or offset>size-4 Then
+			_BankOffsetErrorInt()
+			Return
+		End If
 		(Float Ptr(_buf+offset))[0]=value
 	End Method
 
@@ -311,7 +372,8 @@ Type TBank
 	returns: The double value at the specified byte offset within the bank
 	End Rem
 	Method PeekDouble:Double( offset:Size_T )
-		Assert offset>=0 And offset<_size-7 Else "Illegal bank offset"
+		Local size:Size_T=_size
+		If size<8 Or offset>size-8 Return _BankOffsetErrorDouble()
 		Return (Double Ptr(_buf+offset))[0]
 	End Method
 
@@ -326,7 +388,11 @@ Type TBank
 	bbdoc: Poke a double value into a bank
 	End Rem
 	Method PokeDouble( offset:Size_T,value:Double )
-		Assert offset>=0 And offset<_size-7 Else "Illegal bank offset"
+		Local size:Size_T=_size
+		If size<8 Or offset>size-8 Then
+			_BankOffsetErrorInt()
+			Return
+		End If
 		(Double Ptr(_buf+offset))[0]=value
 	End Method
 
