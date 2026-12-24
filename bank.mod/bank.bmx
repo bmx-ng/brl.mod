@@ -37,7 +37,7 @@ Type TBank
 	
 	Method Delete()
 		Assert Not _locked
-		If Not _static And Not _source MemFree _buf, True
+		If Not _static MemFree _buf, True
 	End Method
 
 	Rem
@@ -109,14 +109,22 @@ Type TBank
 	End Rem
 	Method Resize( size:Size_T )
 		Assert _locked=0 Else "Locked banks cannot be resize"
-		Assert _static=0 Else "Static banks cannot be resized"
+		If _static Throw "Static banks cannot be resized"
 		If size>_capacity
 			Local n:Size_T=_capacity*3/2
 			If n<size n=size
 			Local tmp:Byte Ptr=MemAlloc(n, True)
 			MemCopy tmp,_buf,_size
-			If Not _source MemFree _buf, True
-			_source=Null
+			If _source Then
+				Local storage:TBank=New TBank
+				storage._buf=_buf
+				storage._size=_size
+				storage._capacity=_capacity
+				_source._source=storage
+				_source=Null
+			Else
+				MemFree _buf, True
+			End If
 			_capacity=n
 			_buf=tmp
 		EndIf
@@ -341,18 +349,12 @@ Type TBank
 		Local buf:Byte Ptr=_buf
 		If offset buf:+offset
 		Local bank:TBank = CreateStatic(buf, size)
-		If Not _static And Not _source Then
-			' Share ownership only when an allocation first acquires a window.
-			Local storage:TBank=New TBank
-			storage._buf=_buf
-			storage._size=_size
-			storage._capacity=_capacity
-			_source=storage
-		End If
-		If _source Then
+		' Resize only needs to redirect the first window.
+		If _source And _source._static Then
 			bank._source=_source
 		Else
 			bank._source=Self
+			If Not _static _source=bank
 		End If
 		Return bank
 	End Method
