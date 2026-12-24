@@ -87,6 +87,13 @@ Type TBase64
 	bbdoc: Encode byte data to a Base64 encoded String, starting at @offset of @length bytes.
 	End Rem
 	Function Encode:String( source:String, options:EBase64Options = EBase64Options.None)
+		Local StaticArray utf8:Byte[256]
+		If source.length <= (utf8.length - 1) / 3 Then
+			Local size:Size_T = utf8.length
+			source.ToUTF8StringBuffer(utf8, size)
+			Return Encode(utf8, Int(strlen_(utf8)), 0, options)
+		End If
+
 		Local s:Byte Ptr = source.ToUTF8String()
 		Try
 			Local length:Size_T = strlen_(s)
@@ -121,7 +128,9 @@ Type TBase64
 		Local capacity:Long = ((Long(length) + 2) / 3) * 4
 		If breakLines capacity :+ Long(length) / (MAX_LINE_LENGTH / 4 * 3)
 		If capacity > $7fffffff Throw "Base64 encoded output is too large"
-		Local outBuff:Byte[] = New Byte[Int(capacity)]
+		Local StaticArray scratch:Byte[256]
+		Local outBuff:Byte Ptr = scratch
+		If capacity > scratch.length outBuff = Byte Ptr(New Byte[Int(capacity)])
 		source :+ offset
 		Local d:Int = 0
 		Local e:Int = 0
@@ -159,7 +168,7 @@ Type TBase64
 		Local outBuff:Byte[] = New Byte[ len34 ]
 		Local outBuffPosn:Int = 0
 		
-		Local b4:Byte[]     = New Byte[4]
+		Local StaticArray b4:Byte[4]
 		Local b4Posn:Int    = 0
 		Local sbiCrop:Int   = 0
 		Local sbiDecode:Int = 0
@@ -192,6 +201,7 @@ Type TBase64
 			End If
 		Next
 		
+		If outBuffPosn = outBuff.length Return outBuff
 		Return outBuff[0..outBuffPosn]
 	End Function
 
