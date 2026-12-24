@@ -20,6 +20,7 @@ ModuleInfo "History: 1.05 Release"
 ModuleInfo "History: Fixed Read/Write using ReadBytes/WriteBytes"
 
 Import BRL.Stream
+Import "window.c"
 
 Rem
 bbdoc: Memory bank
@@ -116,12 +117,8 @@ Type TBank
 			Local tmp:Byte Ptr=MemAlloc(n, True)
 			MemCopy tmp,_buf,_size
 			If _source Then
-				Local storage:TBank=New TBank
-				storage._buf=_buf
-				storage._size=_size
-				storage._capacity=_capacity
 				Local firstWindow:TBank=Self._source
-				firstWindow._source=storage
+				firstWindow._source=Null
 				Self._source=Null
 			Else
 				MemFree _buf, True
@@ -349,8 +346,13 @@ Type TBank
 		Assert offset>=0 And offset + size<_size Else "Illegal bank offset"
 		Local buf:Byte Ptr=_buf
 		If offset buf:+offset
-		Local bank:TBank = CreateStatic(buf, size)
-		' Resize only needs to redirect the first window.
+		Local base:Byte Ptr
+		If Not _static And Not _source base=_buf
+		Local bank:TBank=NewBankWindow(base)
+		bank._buf=buf
+		bank._size=size
+		bank._capacity=size
+		bank._static=True
 		If _source And _source._static Then
 			bank._source=_source
 		Else
@@ -861,3 +863,8 @@ end rem
 Function WriteBank:Long( bank:TBank,stream:TStream,offset:Size_T,count:Long )
 	Return bank.Write( stream,offset,count )
 End Function
+
+Private
+Extern "C"
+	Function NewBankWindow:TBank(base:Byte Ptr)="brl_bank_window"
+End Extern
