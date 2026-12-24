@@ -817,14 +817,7 @@ Function PokeDouble( bank:TBank,offset:Size_T,value:Double )
 	bank.PokeDouble offset,value
 End Function
 
-Rem
-bbdoc: Read bytes from a Stream to a Bank
-returns: The number of bytes successfully read from the Stream
-End Rem
-Function ReadBank:Long( bank:TBank,stream:TStream,offset:Int,count:Long )
-	Return bank.Read(stream, Long(offset), count)
-End Function
-
+' Keep Size_T first to preserve the native ReadBank and WriteBank symbols.
 Rem
 bbdoc: Read bytes from a Stream to a Bank
 returns: The number of bytes successfully read from the Stream
@@ -834,17 +827,25 @@ Function ReadBank:Long( bank:TBank,stream:TStream,offset:Size_T,count:Long )
 End Function
 
 Rem
+bbdoc: Read bytes from a Stream to a Bank
+returns: The number of bytes successfully read from the Stream
+End Rem
+Function ReadBank:Long( bank:TBank,stream:TStream,offset:Int,count:Long )
+	Return bank.Read(stream, Long(offset), count)
+End Function
+
+Rem
 bbdoc: Write bytes from a Bank To a Stream
 returns: The number of bytes successfully written to the Stream
 end rem
-Function WriteBank:Long( bank:TBank,stream:TStream,offset:Int,count:Long )
-	Return bank.Write(stream, Long(offset), count)
+Function WriteBank:Long( bank:TBank,stream:TStream,offset:Size_T,count:Long )
+	Return bank.Write( stream,offset,count )
 End Function
 
 Rem
 bbdoc: Write bytes from a Bank to a Stream
 returns: The number of bytes successfully written to the Stream
 end rem
-Function WriteBank:Long( bank:TBank,stream:TStream,offset:Size_T,count:Long )
-	Return bank.Write( stream,offset,count )
+Function WriteBank:Long( bank:TBank,stream:TStream,offset:Int,count:Long )
+	Return bank.Write(stream, Long(offset), count)
 End Function
