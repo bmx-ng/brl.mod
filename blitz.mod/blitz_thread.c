@@ -18,6 +18,7 @@
 
 //***** Common *****
 
+/* Native callbacks may arrive before the first bbThreadCreate call. */
 int _bbNeedsLock;
 bb_mutex_t _bbLock;
 
@@ -34,7 +35,7 @@ static void flushDeadThreads(void){
 		if( t->detached ){
 			*p=t->succ;
 #ifdef _WIN32
-			CloseHandle( t->handle );
+			if( t->handle ) CloseHandle( t->handle );
 #endif
 			GC_FREE( t );
 		}else{
@@ -56,7 +57,7 @@ static void removeThread( BBThread *thread ){
 			*p=t->succ;
 			if( t->detached ){
 #ifdef _WIN32
-				CloseHandle( t->handle );
+				if( t->handle ) CloseHandle( t->handle );
 #endif
 				GC_FREE( t );
 			}else{
@@ -77,10 +78,18 @@ static void markThreadDetached( BBThread *thread ){
 	BB_UNLOCK
 }
 
-static void * bbRegisterGCThread(struct GC_stack_base * sb, void * arg) {
-    (void)arg;
-    GC_register_my_thread(sb);
-    return NULL;
+static void *GC_CALLBACK registerGCThread(struct GC_stack_base *base, void *arg){
+	*(int *)arg = GC_register_my_thread(base);
+	return NULL;
+}
+
+/* BDWGC's thread wrapper needs its registration until after our callback
+   returns, when it stores the result and performs its own cleanup. */
+static int acquireGCRegistration(void){
+	int status;
+	GC_call_with_stack_base(registerGCThread, &status);
+	if( status!=GC_SUCCESS && status!=GC_DUPLICATE ) abort();
+	return status==GC_SUCCESS;
 }
 
 int bbThreadAllocData(void){
@@ -123,6 +132,7 @@ void bbThreadPreStartup(void){
 void bbThreadStartup(void){
 
 	if( !bb_mutex_init( &_bbLock ) ) exit(-1);
+	_bbNeedsLock=1;
 
 	curThreadTls=TlsAlloc();
 
@@ -161,8 +171,6 @@ BBThread *bbThreadCreate( BBThreadProc proc,BBObject *data ){
 	addThread( thread );
 	BB_UNLOCK
 
-	_bbNeedsLock=1;
-	
 	return thread;
 }
 
@@ -204,37 +212,6 @@ int bbThreadResume( BBThread *thread ){
 	return ResumeThread( thread->handle );
 }
 
-BBThread *bbThreadRegister( bb_thread_t id ) {
-
-	GC_call_with_stack_base(bbRegisterGCThread, NULL);
-
-	BBThread *thread=GC_MALLOC_UNCOLLECTABLE( sizeof( BBThread ) );
-	memset( thread->data,0,sizeof(thread->data) );
-	
-	thread->handle = 0;
-	thread->proc=0;
-	thread->data[0]=0;
-	thread->detached=0;
-	thread->id = id;
-	
-	TlsSetValue( curThreadTls,thread );
-
-	BB_LOCK
-	addThread( thread );
-	BB_UNLOCK
-	
-	return thread;
-}
-
-void bbThreadUnregister( BBThread * thread ) {
-
-	GC_unregister_my_thread();
-
-	BB_LOCK
-	removeThread( thread );
-	BB_UNLOCK
-}
-
 #elif __SWITCH__
 
 static __thread BBThread * bbThread;
@@ -243,6 +220,8 @@ void bbThreadPreStartup(void){
 }
 
 void bbThreadStartup(void) {
+	if( !bb_mutex_init( &_bbLock ) ) exit(-1);
+	_bbNeedsLock=1;
 
 	BBThread *thread=GC_MALLOC_UNCOLLECTABLE( sizeof( BBThread ) );
 	
@@ -259,7 +238,7 @@ void bbThreadStartup(void) {
 
 static BBObject * threadProc( void *p ){
 
-	GC_call_with_stack_base(bbRegisterGCThread, NULL);
+	int ownsRegistration = acquireGCRegistration();
 
 	BBThread *thread = p;
 	
@@ -275,8 +254,6 @@ static BBObject * threadProc( void *p ){
 	
 	BBObject * ret=thread->proc( thread->data[0] );
 	
-	GC_unregister_my_thread();
-	
 	BB_LOCK
 	removeThread( thread );
 	BB_UNLOCK
@@ -285,6 +262,7 @@ static BBObject * threadProc( void *p ){
 	printf( "Thread %p removed\n",thread );fflush( stdout );
 #endif
 	
+	if( ownsRegistration ) GC_unregister_my_thread();
 	return ret;
 }
 
@@ -296,7 +274,6 @@ BBThread * bbThreadCreate( BBThreadProc proc,BBObject *data ) {
 	thread->data[0]=data;
 	thread->detached=0;
 	if( thrd_create( &thread->handle,threadProc,thread ) == thrd_success ){
-		_bbNeedsLock=1;
 		return thread;
 	}
 	GC_FREE( thread );
@@ -364,6 +341,7 @@ void bbThreadStartup(void){
 	if( pthread_key_create( &curThreadTls,0 )!=0 ) exit(-1);
 
 	if( !bb_mutex_init( &_bbLock ) ) exit(-1);
+	_bbNeedsLock=1;
 		
 	BBThread *thread=(BBThread *)GC_MALLOC_UNCOLLECTABLE( sizeof( BBThread ) );
 	memset( thread->data,0,sizeof(thread->data) );
@@ -381,7 +359,7 @@ void bbThreadStartup(void){
 
 static void *threadProc( void *p ){
 
-	GC_call_with_stack_base(bbRegisterGCThread, NULL);
+	int ownsRegistration = acquireGCRegistration();
 
 	BBThread *thread=(BBThread *)p;
 	
@@ -397,8 +375,6 @@ static void *threadProc( void *p ){
 	
 	void *ret=thread->proc( thread->data[0] );
 	
-	GC_unregister_my_thread();
-	
 	BB_LOCK
 	removeThread( thread );
 	BB_UNLOCK
@@ -407,6 +383,7 @@ static void *threadProc( void *p ){
 	printf( "Thread %p removed\n",thread );fflush( stdout );
 #endif
 	
+	if( ownsRegistration ) GC_unregister_my_thread();
 	return ret;
 }
 
@@ -417,42 +394,11 @@ BBThread *bbThreadCreate( BBThreadProc proc,BBObject *data ){
 	thread->proc=proc;
 	thread->data[0]=data;
 	thread->detached=0;
-	if( !_bbNeedsLock ) _bbNeedsLock=1;
 	if( pthread_create( &thread->handle,0,threadProc,thread )==0 ){
 		return thread;
 	}
 	GC_FREE( thread );
 	return 0;
-}
-
-BBThread *bbThreadRegister( bb_thread_t thd ) {
-
-	GC_call_with_stack_base(bbRegisterGCThread, NULL);
-
-	BBThread *thread=(BBThread *)GC_MALLOC_UNCOLLECTABLE( sizeof( BBThread ) );
-	memset( thread->data,0,sizeof(thread->data) );
-	
-	thread->handle = thd;
-	thread->proc=0;
-	thread->data[0]=0;
-	thread->detached=0;
-	
-	pthread_setspecific( curThreadTls,thread );
-
-	BB_LOCK
-	addThread( thread );
-	BB_UNLOCK
-	
-	return thread;
-}
-
-void bbThreadUnregister( BBThread * thread ) {
-
-	GC_unregister_my_thread();
-
-	BB_LOCK
-	removeThread( thread );
-	BB_UNLOCK
 }
 
 void bbThreadDetach( BBThread *thread ){
@@ -477,6 +423,55 @@ BBThread *bbThreadGetCurrent(void){
 int bbThreadResume( BBThread *thread ){
 	(void)thread;
 	return 0;
+}
+#endif
+
+#ifndef __SWITCH__
+/* Native callbacks can be nested on an already registered thread. Keep
+   their extra state private so the public BBThread layout stays unchanged. */
+typedef struct {
+	BBThread thread;
+	BBThread *previous;
+	int ownsRegistration;
+} BBThreadRegistration;
+
+static void setCurrentThread( BBThread *thread ){
+#ifdef _WIN32
+	if( !TlsSetValue(curThreadTls, thread) ) abort();
+#else
+	if( pthread_setspecific(curThreadTls, thread) ) abort();
+#endif
+}
+
+BBThread *bbThreadRegister( bb_thread_t id ){
+	int ownsRegistration = acquireGCRegistration();
+	BBThreadRegistration *registration = GC_MALLOC_UNCOLLECTABLE(sizeof(*registration));
+	if( !registration ) abort();
+	BBThread *thread = &registration->thread;
+	registration->previous = bbThreadGetCurrent();
+	registration->ownsRegistration = ownsRegistration;
+#ifdef _WIN32
+	thread->id = id;
+#else
+	thread->handle = id;
+#endif
+	setCurrentThread(thread);
+	BB_LOCK
+	addThread(thread);
+	BB_UNLOCK
+	return thread;
+}
+
+void bbThreadUnregister( BBThread *thread ){
+	BBThreadRegistration *registration = (BBThreadRegistration *)thread;
+	int ownsRegistration = registration->ownsRegistration;
+	setCurrentThread(registration->previous);
+	BB_LOCK
+	/* No BlitzMax caller will join a native callback. */
+	thread->detached=1;
+	removeThread(thread);
+	BB_UNLOCK
+	if( ownsRegistration ) GC_unregister_my_thread();
 }
 #endif
 

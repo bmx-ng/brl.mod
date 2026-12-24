@@ -6,7 +6,53 @@ Import BRL.Time
 Import BRL.System
 Import BRL.MaxUnit
 
+?win32 Or macos Or linux
+Import BRL.LinkedList
+Import "thread_registration.c"
+
+Extern "C"
+	Function bmx_test_thread_registration:Int()
+End Extern
+?
+
 New TTestSuite.run()
+
+?win32 Or macos Or linux
+Type TThreadRegistrationTest Extends TTest
+
+	Field startGate:TSemaphore
+	Field finished:TSemaphore
+
+	Method DetachedWorkers_ExitDuringFinalizableAllocations() { test }
+		startGate = TSemaphore.Create(0)
+		finished = TSemaphore.Create(0)
+		For Local i:Int = 1 To 32
+			Local worker:TThread = CreateThread(DetachedWorker, Self)
+			AssertNotNull(worker)
+			worker.Detach()
+			startGate.Post()
+			AssertEquals(0, finished.TimedWait(5000), "Detached worker did not finish")
+			' Allocate finalizable objects while the native thread wrapper exits.
+			For Local j:Int = 1 To 32
+				New TList
+			Next
+			If i Mod 4 = 0 Then GCCollect()
+		Next
+	End Method
+
+	Function DetachedWorker:Object(data:Object)
+		Local owner:TThreadRegistrationTest = TThreadRegistrationTest(data)
+		owner.startGate.Wait()
+		If GCThreadIsRegistered() Then owner.finished.Post()
+		Return Null
+	End Function
+
+	Method NativeThread_RestoresOuterRegistration() { test }
+		AssertTrue(bmx_test_thread_registration(), "Native thread registration must preserve its caller's GC and TLS state")
+	End Method
+
+End Type
+?
 
 Type TAtomicTest Extends TTest
 
