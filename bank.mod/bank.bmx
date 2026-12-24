@@ -20,6 +20,13 @@ ModuleInfo "History: 1.05 Release"
 ModuleInfo "History: Fixed Read/Write using ReadBytes/WriteBytes"
 
 Import BRL.Stream
+Import "bank_copy.h"
+
+Private
+Extern
+	Function _IsExactBank:Int(bank:TBank) = "int brl_bank_isExact(struct brl_bank_TBank_obj*)!"
+End Extern
+Public
 
 Rem
 bbdoc: Memory bank
@@ -539,10 +546,23 @@ about:
 in @dst_bank.
 End Rem
 Function CopyBank( src_bank:TBank,src_offset:Size_T,dst_bank:TBank,dst_offset:Size_T,count:Size_T )
-	Local src_size:Size_T=src_bank.Size(),dst_size:Size_T=dst_bank.Size()
+	Local direct:Int=_IsExactBank(src_bank) And _IsExactBank(dst_bank)
+	Local src_size:Size_T,dst_size:Size_T
+	If direct Then
+		src_size=src_bank._size
+		dst_size=dst_bank._size
+	Else
+		src_size=src_bank.Size()
+		dst_size=dst_bank.Size()
+	End If
 	If src_offset>src_size Or count>src_size-src_offset Or..
 		dst_offset>dst_size Or count>dst_size-dst_offset Throw "Illegal range for CopyBank"
-	If count MemCopy( dst_bank.Buf()+dst_offset,src_bank.Buf()+src_offset,count )
+	If count=0 Return
+	If direct Then
+		MemCopy( dst_bank._buf+dst_offset,src_bank._buf+src_offset,count )
+	Else
+		MemCopy( dst_bank.Buf()+dst_offset,src_bank.Buf()+src_offset,count )
+	End If
 End Function
 
 Rem
