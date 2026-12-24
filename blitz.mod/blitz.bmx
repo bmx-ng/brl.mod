@@ -741,7 +741,8 @@ Function GCRegisterMyThread:Int()="bbGCRegisterMyThread"
 
 Rem
 bbdoc: Unregisters the previously registered current thread.
-about: Note, that any memory allocated by the garbage collector from the current thread will no longer be
+about: Only call this if your matching #GCRegisterMyThread call returned 0. A return value of 1 means another caller owns the registration.
+Memory allocated by the garbage collector from the current thread will no longer be
 accessible after the thread is unregistered.
 End Rem
 Function GCUnregisterMyThread:Int()="bbGCUnregisterMyThread"
