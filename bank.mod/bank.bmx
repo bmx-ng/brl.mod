@@ -120,8 +120,9 @@ Type TBank
 				storage._buf=_buf
 				storage._size=_size
 				storage._capacity=_capacity
-				_source._source=storage
-				_source=Null
+				Local firstWindow:TBank=Self._source
+				firstWindow._source=storage
+				Self._source=Null
 			Else
 				MemFree _buf, True
 			End If
