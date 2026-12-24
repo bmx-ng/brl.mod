@@ -46,6 +46,7 @@ BBExJmpBuf* bbExEnter();
 BB_NORETURN void bbExThrow( BBObject *p );
 BB_NORETURN void bbExThrowCString( const char *p );
 void        bbExLeave();
+void        bbExClearCache(void);
 int         bbExStatus();
 BBObject*   bbExCatchAndReenter();
 BBObject*   bbExCatch();

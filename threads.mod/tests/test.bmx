@@ -12,6 +12,7 @@ Import "thread_registration.c"
 
 Extern "C"
 	Function bmx_test_thread_registration:Int()
+	Function bmx_test_exception_frame_reuse:Int()
 End Extern
 ?
 
@@ -46,6 +47,10 @@ Type TThreadRegistrationTest Extends TTest
 		If GCThreadIsRegistered() Then owner.finished.Post()
 		Return Null
 	End Function
+
+	Method ReusedExceptionFrameClearsSavedRegisters() { test }
+		AssertTrue(bmx_test_exception_frame_reuse(), "Reused exception frames must not retain saved registers")
+	End Method
 
 	Method ExceptionFramesAreThreadLocal() { test }
 		startGate = TSemaphore.Create(0)
