@@ -12,6 +12,7 @@ Import "thread_registration.c"
 
 Extern "C"
 	Function bmx_test_thread_registration:Int()
+	Function bmx_test_exception_frame_reuse:Int()
 End Extern
 ?
 
@@ -44,6 +45,40 @@ Type TThreadRegistrationTest Extends TTest
 		Local owner:TThreadRegistrationTest = TThreadRegistrationTest(data)
 		owner.startGate.Wait()
 		If GCThreadIsRegistered() Then owner.finished.Post()
+		Return Null
+	End Function
+
+	Method ReusedExceptionFrameClearsSavedRegisters() { test }
+		AssertTrue(bmx_test_exception_frame_reuse(), "Reused exception frames must not retain saved registers")
+	End Method
+
+	Method ExceptionFramesAreThreadLocal() { test }
+		startGate = TSemaphore.Create(0)
+		finished = TSemaphore.Create(0)
+		Try
+			Local worker:TThread = CreateThread(ExceptionWorker, Self)
+			AssertNotNull(worker)
+			AssertEquals(0, finished.TimedWait(5000), "Worker did not enter Try")
+			GCCollect()
+			startGate.Post()
+			AssertTrue(worker.Wait() = Self)
+			Throw "main"
+		Catch ex:String
+			AssertEquals("main", ex)
+			Return
+		End Try
+		Fail("Expected the main thread exception")
+	End Method
+
+	Function ExceptionWorker:Object(data:Object)
+		Local owner:TThreadRegistrationTest = TThreadRegistrationTest(data)
+		Try
+			owner.finished.Post()
+			owner.startGate.Wait()
+			Throw "worker"
+		Catch ex:String
+			If ex = "worker" Then Return owner
+		End Try
 		Return Null
 	End Function
 

@@ -51,6 +51,7 @@ static void addThread( BBThread *thread ){
 }
 
 static void removeThread( BBThread *thread ){
+	bbExClearCache();
 	BBThread **p=&threads,*t;
 	while( (t=*p)!=NULL ){
 		if( t==thread ){

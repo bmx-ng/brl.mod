@@ -6,6 +6,77 @@ Import "object_compare_glue.c"
 
 New TTestSuite.run()
 
+Type TExceptionGCItem
+	Field value:Int
+
+	Method New(n:Int)
+		value = n
+	End Method
+
+	Method CollectAndThrow()
+		GCCollect()
+		Local replacement:TExceptionGCItem = New TExceptionGCItem(999)
+		Throw "expected"
+	End Method
+End Type
+
+Type TExceptionGCTest Extends TTest
+	Method SavedLocalSurvivesCollection() { test }
+		' In release builds the only copy of keep may be in the saved registers.
+		Local keep:TExceptionGCItem = New TExceptionGCItem(123456)
+		Try
+			Local other:TExceptionGCItem = New TExceptionGCItem(42)
+			other.CollectAndThrow()
+		Catch ex:String
+			AssertEquals(123456, keep.value)
+			AssertEquals("expected", ex)
+			Return
+		End Try
+		Fail("Expected an exception")
+	End Method
+
+	Method ThrowFromCatchRunsFinally() { test }
+		Local keep:TExceptionGCItem = New TExceptionGCItem(123456)
+		Try
+			Try
+				Throw "first"
+			Catch inner:String
+				GCCollect()
+				Throw inner + " again"
+			Finally
+				keep.value :+ 1
+			End Try
+		Catch outer:String
+			AssertEquals("first again", outer)
+			AssertEquals(123457, keep.value)
+			Return
+		End Try
+		Fail("Expected the second exception")
+	End Method
+
+	Method NestedHandlersSurviveCollection() { test }
+		AssertEquals(32, Nested(32, True))
+		AssertEquals(32, Nested(32, False))
+	End Method
+
+	Function Nested:Int(depth:Int, shouldThrow:Int)
+		Local keep:TExceptionGCItem = New TExceptionGCItem(depth)
+		Try
+			If depth Then
+				If Nested(depth - 1, shouldThrow) <> depth - 1 Then Return -1
+			Else
+				GCCollect()
+			End If
+			If shouldThrow Then Throw "nested"
+		Catch ex:String
+			If Not shouldThrow Or ex <> "nested" Then Return -1
+			Return keep.value
+		End Try
+		If shouldThrow Then Return -1
+		Return keep.value
+	End Function
+End Type
+
 Type TStringTest Extends TTest
 
 	Field bigUnicode:UInt[] = [$10300, $10301, $10302, $10303, $10304, $10305, 0]

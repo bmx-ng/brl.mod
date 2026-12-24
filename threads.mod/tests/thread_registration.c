@@ -5,6 +5,41 @@
 #endif
 #include "../../blitz.mod/blitz.h"
 
+/* Unregistering a nested callback may discard idle frames, but the
+   enclosing jump target must still be usable after collection. */
+static int nestedCallback(bb_thread_t id) {
+	bbExTry {
+	case 0: {
+		BBThread *inner = bbThreadRegister(id);
+		if (!inner || bbThreadGetCurrent() != inner) {
+			bbExLeave();
+			return 0;
+		}
+		bbExEnter();
+		bbExLeave();
+		bbThreadUnregister(inner);
+		GC_gcollect();
+		bbExThrow(&bbNullObject);
+	}
+	case 1:
+		return bbExCatch() == &bbNullObject;
+	}
+	return 0;
+}
+
+int bmx_test_exception_frame_reuse(void) {
+	BBExJmpBuf *saved = bbExEnter();
+	memset(saved, 0x5a, sizeof(*saved));
+	bbExLeave();
+	BBExJmpBuf *next = bbExEnter();
+	int ok = next == saved && bbExStatus() == 1;
+	for (size_t i = 0; i < sizeof(*next); ++i) {
+		if (((unsigned char *)next)[i]) ok = 0;
+	}
+	bbExLeave();
+	return ok;
+}
+
 #ifdef _WIN32
 static DWORD WINAPI registrationTest(void *arg) {
 	bb_thread_t id = GetCurrentThreadId();
@@ -18,9 +53,7 @@ static void *registrationTest(void *arg) {
 	if (!outer || !GC_thread_is_registered() || bbThreadGetCurrent() != outer) return 0;
 
 	/* The inner registration must leave both outer registrations intact. */
-	BBThread *inner = bbThreadRegister(id);
-	if (!inner || bbThreadGetCurrent() != inner) return 0;
-	bbThreadUnregister(inner);
+	if (!nestedCallback(id)) return 0;
 	if (!GC_thread_is_registered() || bbThreadGetCurrent() != outer) return 0;
 	bbThreadUnregister(outer);
 	*result = GC_thread_is_registered() == initiallyRegistered && !bbThreadGetCurrent();
