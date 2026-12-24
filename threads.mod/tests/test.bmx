@@ -47,6 +47,36 @@ Type TThreadRegistrationTest Extends TTest
 		Return Null
 	End Function
 
+	Method ExceptionFramesAreThreadLocal() { test }
+		startGate = TSemaphore.Create(0)
+		finished = TSemaphore.Create(0)
+		Try
+			Local worker:TThread = CreateThread(ExceptionWorker, Self)
+			AssertNotNull(worker)
+			AssertEquals(0, finished.TimedWait(5000), "Worker did not enter Try")
+			GCCollect()
+			startGate.Post()
+			AssertTrue(worker.Wait() = Self)
+			Throw "main"
+		Catch ex:String
+			AssertEquals("main", ex)
+			Return
+		End Try
+		Fail("Expected the main thread exception")
+	End Method
+
+	Function ExceptionWorker:Object(data:Object)
+		Local owner:TThreadRegistrationTest = TThreadRegistrationTest(data)
+		Try
+			owner.finished.Post()
+			owner.startGate.Wait()
+			Throw "worker"
+		Catch ex:String
+			If ex = "worker" Then Return owner
+		End Try
+		Return Null
+	End Function
+
 	Method NativeThread_RestoresOuterRegistration() { test }
 		AssertTrue(bmx_test_thread_registration(), "Native thread registration must preserve its caller's GC and TLS state")
 	End Method
