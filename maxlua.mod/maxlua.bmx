@@ -54,9 +54,29 @@ Function LuaRegFunc( name:String,value:Byte Ptr )
 	lua_setfield LuaState(),LUA_GLOBALSINDEX,name
 End Function
 
+Global luaUseUTF8:Int
+
+Function PushLuaText(L:Byte Ptr, value:String)
+	If Not luaUseUTF8 Then
+		lua_pushlstring L,value,value.length
+		Return
+	End If
+	Local length:Size_T
+	Local bytes:Byte Ptr = value.ToUTF8String(length)
+	lua_pushlstring L,bytes,Int(length)
+	MemFree bytes
+End Function
+
+Function ReadLuaText:String(L:Byte Ptr, index:Int)
+	If Not luaUseUTF8 Then Return lua_tostring(L, index)
+	Local length:Size_T
+	Local bytes:Byte Ptr = lua_tolstring(L, index, Varptr length)
+	If bytes Then Return String.FromUTF8Bytes(bytes, Int(length))
+End Function
+
 Function LuaDumpErr()
 	WriteStdout "ERROR~n"
-	WriteStdout lua_tostring( LuaState(),-1 )
+	WriteStdout ReadLuaText( LuaState(),-1 )
 End Function
 
 Function Invoke( L:Byte Ptr )
@@ -74,7 +94,7 @@ Function Invoke( L:Byte Ptr )
 		Case DoubleTypeId
 			args[i]=String.FromDouble( lua_tonumber( L,i+1 ) )
 		Case StringTypeId
-			args[i]=lua_tostring( L,i+1 )
+			args[i]=ReadLuaText( L,i+1 )
 		Default
 			If lua_isnil(L, i + 1)
 				'correctly pass null
@@ -107,7 +127,7 @@ Function Invoke( L:Byte Ptr )
 		lua_pushnumber L,t.ToString().ToDouble()
 	Case StringTypeId
 		Local s:String=t.ToString()
-		lua_pushlstring L,s,s.length
+		PushLuaText L,s
 	Default
 		lua_pushobject L,t
 	End Select
@@ -117,7 +137,7 @@ End Function
 Function Index( L:Byte Ptr )
 	Local obj:Object=lua_unboxobject( L,1 )
 	Local typeId:TTypeId=TTypeId.ForObject( obj )
-	Local ident:String=lua_tostring( L,2 )
+	Local ident:String=ReadLuaText( L,2 )
 	
 	Local mth:TMethod=typeId.FindMethod( ident )
 	If mth
@@ -138,7 +158,7 @@ Function Index( L:Byte Ptr )
 			lua_pushnumber L,fld.GetDouble( obj )
 		Case StringTypeId
 			Local t:String=fld.GetString( obj )
-			lua_pushlstring L,t,t.length
+			PushLuaText L,t
 		Default
 			lua_pushobject L,fld.Get( obj )
 		End Select
@@ -149,7 +169,7 @@ End Function
 Function NewIndex( L:Byte Ptr )
 	Local obj:Object=lua_unboxobject( L,1 )
 	Local typeId:TTypeId=TTypeId.ForObject( obj )
-	Local ident:String=lua_tostring( L,2 )
+	Local ident:String=ReadLuaText( L,2 )
 
 	Local mth:TMethod=typeId.FindMethod( ident )
 	If mth
@@ -168,7 +188,7 @@ Function NewIndex( L:Byte Ptr )
 		Case DoubleTypeId
 			fld.SetDouble obj,lua_tonumber( L,3 )
 		Case StringTypeId
-			fld.SetString obj,lua_tostring( L,3 )
+			fld.SetString obj,ReadLuaText( L,3 )
 		Default
 			fld.Set obj,lua_unboxobject( L,3 )
 		End Select
@@ -241,7 +261,7 @@ Function lua_pusharray( L:Byte Ptr,obj:Object )
 				lua_pushnumber L, typeId.GetArrayElement(obj, i).ToString().ToDouble()
 			Case StringTypeId
 				Local s:String = typeId.GetArrayElement(obj, i).ToString()
-				lua_pushlstring L, s, s.length
+				PushLuaText L,s
 			Case ArrayTypeId
 				lua_pusharray(L, typeId.GetArrayElement(obj, i))
 			Default ' for everything else, we just push the object..
@@ -264,6 +284,16 @@ End Type
 Global DummyLuaSuper:TDummyLuaSuper=New TDummyLuaSuper
 
 Public
+
+Rem
+bbdoc: Select UTF-8 for text exchanged with the shared MaxLua state.
+about:
+Call before loading scripts. The default is one byte per character.
+This setting does not change the low-level Pub.Lua functions.
+End Rem
+Function LuaSetUTF8(enabled:Int)
+	luaUseUTF8 = enabled
+End Function
 
 Rem
 bbdoc: A Lua 'object'
@@ -344,7 +374,7 @@ Type TLuaObject
 					lua_pushnumber L, args[i].ToString().ToDouble()
 				Case StringTypeId
 					Local s:String = args[i].ToString()
-					lua_pushlstring L,s,s.length
+					PushLuaText L,s
 				Case ArrayTypeId
 					lua_pusharray(L, args[i])
 				Default
@@ -357,7 +387,7 @@ Type TLuaObject
 		Local ret:Object
 		If Not lua_isnil( L,-1 ) Then
 			' TODO: returning arrays from tables might be nice!
-			ret = lua_tostring( L, -1 )
+			ret = ReadLuaText( L, -1 )
 		End If
 		' pop the result
 		lua_pop L,1
@@ -449,8 +479,17 @@ Type TLuaClass
 		Local L:Byte Ptr=LuaState()
 
 		If Not _chunk
-			If luaL_loadstring( L,_source ) 
-				WriteStdout "Error loading script :~n" + lua_tostring( L,-1 ) + "~n"
+			Local status:Int
+			If luaUseUTF8 Then
+				Local length:Size_T
+				Local bytes:Byte Ptr = _source.ToUTF8String(length)
+				status = luaL_loadbuffer(L, bytes, Int(length), "MaxLua")
+				MemFree bytes
+			Else
+				status = luaL_loadstring(L, _source)
+			End If
+			If status
+				WriteStdout "Error loading script :~n" + ReadLuaText( L,-1 ) + "~n"
 				lua_pop L,1
 				Return False
 			EndIf
