@@ -54,10 +54,10 @@ Function LuaRegFunc( name:String,value:Byte Ptr )
 	lua_setfield LuaState(),LUA_GLOBALSINDEX,name
 End Function
 
-Global useUTF8:Int
+Global luaUseUTF8:Int
 
 Function PushLuaText(L:Byte Ptr, value:String)
-	If Not useUTF8 Then
+	If Not luaUseUTF8 Then
 		lua_pushlstring L,value,value.length
 		Return
 	End If
@@ -68,7 +68,7 @@ Function PushLuaText(L:Byte Ptr, value:String)
 End Function
 
 Function ReadLuaText:String(L:Byte Ptr, index:Int)
-	If Not useUTF8 Then Return lua_tostring(L, index)
+	If Not luaUseUTF8 Then Return lua_tostring(L, index)
 	Local length:Size_T
 	Local bytes:Byte Ptr = lua_tolstring(L, index, Varptr length)
 	If bytes Then Return String.FromUTF8Bytes(bytes, Int(length))
@@ -292,7 +292,7 @@ Call before loading scripts. The default is one byte per character.
 This setting does not change the low-level Pub.Lua functions.
 End Rem
 Function LuaSetUTF8(enabled:Int)
-	useUTF8 = enabled
+	luaUseUTF8 = enabled
 End Function
 
 Rem
@@ -480,7 +480,7 @@ Type TLuaClass
 
 		If Not _chunk
 			Local status:Int
-			If useUTF8 Then
+			If luaUseUTF8 Then
 				Local length:Size_T
 				Local bytes:Byte Ptr = _source.ToUTF8String(length)
 				status = luaL_loadbuffer(L, bytes, Int(length), "MaxLua")
