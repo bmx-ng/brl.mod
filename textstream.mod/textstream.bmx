@@ -144,7 +144,7 @@ Type TTextStream Extends TStreamWrapper
 	Method ReadLine:String() Override
 		_FlushRead
 		Local buf:Short[1024],i:Int
-		While Not Eof()
+		While _carried Or Not Eof()
 			Local n:Int=ReadChar()
 			If n=0 Exit
 			If n=10 Exit
@@ -159,7 +159,7 @@ Type TTextStream Extends TStreamWrapper
 	Method ReadFile:String()
 		_FlushRead
 		Local buf:Short[1024],i:Int
-		While Not Eof()
+		While _carried Or Not Eof()
 			Local n:Int=ReadChar()
 			If buf.length=i buf=buf[..i+1024]
 			buf[i]=n
@@ -396,7 +396,7 @@ Function LoadText:String( url:Object, checkForUTF8:Int = True )
 		Wend
 		stream.Close
 		If checkForUTF8 And IsProbablyUTF8(data, size) Then
-			Return String.FromUTF8String(data)
+			Return String.FromUTF8Bytes(data, size)
 		Else
 			Return String.FromBytes( data,size )
 		End If
@@ -415,30 +415,38 @@ bbdoc: Save text to a stream
 about:
 #SaveText saves the characters in @str to @url.
 
-If @str contains any characters with a character code greater than 255,
-then @str is saved in UTF16 format. Otherwise, @str is saved in LATIN1 format.
+With no format specified, #SaveText writes LATIN1 if every character fits in a byte.
+Otherwise it writes UTF16 in the platform's byte order with a byte order mark.
 
 A #TStreamWriteException is thrown if not all bytes could be written.
 End Rem
-Function SaveText:Int( str:String,url:Object, format:ETextStreamFormat = ETextStreamFormat.LATIN1, withBOM:Int = True )
-
-	If format <> ETextStreamFormat.LATIN1 And format <> ETextStreamFormat.UTF8
-		For Local i:Int=0 Until str.length
-			If str[i]>255
-?BigEndian
-				format=ETextStreamFormat.UTF16BE
-?LittleEndian
-				format=ETextStreamFormat.UTF16LE
-?
-				Exit
-			EndIf
-		Next
-	End If
-	
-	If format = ETextStreamFormat.LATIN1
+Function SaveText:Int( str:String,url:Object )
+	If IsLatin1(str) Then
 		SaveString str,url
 		Return True
-	EndIf
+	End If
+?BigEndian
+	Return SaveText(str, url, ETextStreamFormat.UTF16BE)
+?LittleEndian
+	Return SaveText(str, url, ETextStreamFormat.UTF16LE)
+?
+End Function
+
+Rem
+bbdoc: Save text using a specified encoding
+about:
+@format selects LATIN1, UTF8, UTF16BE or UTF16LE. UTF8 and UTF16 include a byte
+order mark unless @withBOM is False. LATIN1 never includes a byte order mark.
+
+A #TStreamWriteException is thrown if the text cannot be written. For explicit
+LATIN1, characters above 255 cause this exception before the destination is opened.
+End Rem
+Function SaveText:Int( str:String,url:Object, format:ETextStreamFormat, withBOM:Int = True )
+	If format = ETextStreamFormat.LATIN1 Then
+		If Not IsLatin1(str) Then Throw New TStreamWriteException
+		SaveString str,url
+		Return True
+	End If
 
 	Local stream:TStream=WriteStream( url )
 	If Not stream Throw New TStreamWriteException
@@ -467,6 +475,13 @@ Function SaveText:Int( str:String,url:Object, format:ETextStreamFormat = ETextSt
 End Function
 
 Private
+Function IsLatin1:Int(str:String)
+	For Local i:Int = 0 Until str.Length
+		If str[i] > 255 Then Return False
+	Next
+	Return True
+End Function
+
 Function IsProbablyUTF8:Int(data:Byte Ptr, size:Int)
 	Local count:Int
 	Local buf:Byte[6]
