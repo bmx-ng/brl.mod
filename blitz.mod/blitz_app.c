@@ -122,6 +122,7 @@ int bbIsMainThread(){
 #include <direct.h>
 
 #include <windows.h>
+#include <shellapi.h>
 
 int _bbusew;	//internal 'use unicode' flag
 
@@ -606,13 +607,23 @@ void bbStartup( int argc,char *argv[],void *dummy1,void *dummy2 ){
 	bbAppTitle=bbStringFromCString( "BlitzMax Application" );
 	BBINCREFS( bbAppTitle );
 
+#if _WIN32
+	// The CRT's narrow argv may already have lost characters outside the
+	// system code page. Parse the original command line before copying it.
+	int wideArgc;
+	LPWSTR *wideArgv=CommandLineToArgvW( GetCommandLineW(),&wideArgc );
+	if( wideArgv ) argc=wideArgc;
+#endif
+
 	bbAppArgs=bbArrayNew1D( "$",argc );
 	BBINCREFS( bbAppArgs );
 
 	p=(BBString**)BBARRAYDATA( bbAppArgs,1 );
 	
 	for( k=0;k<argc;++k ){
-#if defined(__APPLE__) && TARGET_OS_OSX
+#if _WIN32
+		BBString *arg=wideArgv ? bbStringFromWString( wideArgv[k] ) : bbStringFromCString( argv[k] );
+#elif defined(__APPLE__) && TARGET_OS_OSX
 		BBString *arg=bbStringFromUTF8String( (const unsigned char*)argv[k] );
 #else
 		BBString *arg=bbStringFromCString( argv[k] );
@@ -620,6 +631,9 @@ void bbStartup( int argc,char *argv[],void *dummy1,void *dummy2 ){
 		BBINCREFS( arg );
 		*p++=arg;
 	}
+#if _WIN32
+	if( wideArgv ) LocalFree( wideArgv );
+#endif
 	
 	startup();
 }
