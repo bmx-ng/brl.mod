@@ -14,10 +14,11 @@ void bbMemFreeCollectable(void *p) {
 }
 
 void *bbMemExtendCollectable( void *mem,size_t size,size_t new_size ){
+    const size_t copy_size = size < new_size ? size : new_size;
     void *p = bbMemAllocCollectable(new_size);
     if (!p) return NULL;
     if (mem) {
-        bbMemCopy(p, mem, size < new_size ? size : new_size);
+        bbMemCopy(p, mem, copy_size);
         bbMemFreeCollectable(mem);
     }
     return p;
@@ -50,11 +51,11 @@ void bbMemFree(void *p) {
 }
 
 void *bbMemExtend( void *mem,size_t size,size_t new_size ){
-	void *p;
-	p=bbMemAlloc( new_size );
+	const size_t copy_size = size < new_size ? size : new_size;
+	void *p=bbMemAlloc( new_size );
 	if (!p) return NULL;
 	if (mem) {
-		bbMemCopy( p,mem,size < new_size ? size : new_size );
+		bbMemCopy( p,mem,copy_size );
 		bbMemFree( mem );
 	}
 	return p;
