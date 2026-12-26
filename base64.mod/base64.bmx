@@ -87,11 +87,21 @@ Type TBase64
 	bbdoc: Encode byte data to a Base64 encoded String, starting at @offset of @length bytes.
 	End Rem
 	Function Encode:String( source:String, options:EBase64Options = EBase64Options.None)
+		Local StaticArray utf8:Byte[256]
+		If source.length <= (utf8.length - 1) / 3 Then
+			Local size:Size_T = utf8.length
+			source.ToUTF8StringBuffer(utf8, size)
+			Return Encode(utf8, Int(strlen_(utf8)), 0, options)
+		End If
+
 		Local s:Byte Ptr = source.ToUTF8String()
-		Local length:Int = strlen_(s)
-		Local result:String = Encode(s, length, 0, options)
-		MemFree(s)
-		Return result
+		Try
+			Local length:Size_T = strlen_(s)
+			If length > Size_T($7fffffff) Throw "Base64 input is too large"
+			Return Encode(s, Int(length), 0, options)
+		Finally
+			MemFree(s)
+		End Try
 	End Function
 
 	Rem
@@ -105,6 +115,9 @@ Type TBase64
 	bbdoc: Encodes byte data @source to a Base64 encoded String, starting at @offset and of @length bytes.
 	End Rem
 	Function Encode:String(source:Byte Ptr, length:Int, offset:Int = 0, options:EBase64Options = EBase64Options.None)
+		If length < 0 Or offset < 0 Throw "Negative Base64 input range"
+		If length > 0 And Not source Throw "Null Base64 input pointer"
+		If length = 0 Return ""
     
 		' Convert option To boolean in way that code likes it.
 		Local breakLines:Int = True
@@ -112,24 +125,19 @@ Type TBase64
 			breakLines = False
 		End If
 		
-		Local len43:Int = length * 4 / 3
-		Local nl:Int = len43 / MAX_LINE_LENGTH
-		Local pad:Int = 0
-		If length Mod 3 > 0 Then
-			pad = 4
-		End If
-		
-		If Not breakLines Then
-			nl = 0
-		End If
-		
-		Local outBuff:Byte[] = New Byte[ len43 + pad + nl ]     
+		Local capacity:Long = ((Long(length) + 2) / 3) * 4
+		If breakLines capacity :+ Long(length) / (MAX_LINE_LENGTH / 4 * 3)
+		If capacity > $7fffffff Throw "Base64 encoded output is too large"
+		Local StaticArray scratch:Byte[256]
+		Local outBuff:Byte Ptr = scratch
+		If capacity > scratch.length outBuff = Byte Ptr(New Byte[Int(capacity)])
+		source :+ offset
 		Local d:Int = 0
 		Local e:Int = 0
 		Local len2:Int = length - 2
 		Local lineLength:Int = 0
 		While d < len2
-			encode3to4( source, d + offset, 3, outBuff, e )
+			encode3to4( source, d, 3, outBuff, e )
 			
 			lineLength :+ 4
 			If  breakLines And (lineLength = MAX_LINE_LENGTH) Then
@@ -143,7 +151,7 @@ Type TBase64
 		
 		' pad?
 		If d < Length Then
-			encode3to4( source, d + offset, Length - d, outBuff, e )
+			encode3to4( source, d, Length - d, outBuff, e )
 			e :+ 4
 		End If
 
@@ -156,11 +164,11 @@ Type TBase64
 	Function Decode:Byte[]( source:String, offset:Int = 0 )
 		
 		Local length:Int = source.length
-		Local len34:Int   = Length * 3 / 4
+		Local len34:Int = Int(Long(length) * 3 / 4)
 		Local outBuff:Byte[] = New Byte[ len34 ]
 		Local outBuffPosn:Int = 0
 		
-		Local b4:Byte[]     = New Byte[4]
+		Local StaticArray b4:Byte[4]
 		Local b4Posn:Int    = 0
 		Local sbiCrop:Int   = 0
 		Local sbiDecode:Int = 0
@@ -193,6 +201,7 @@ Type TBase64
 			End If
 		Next
 		
+		If outBuffPosn = outBuff.length Return outBuff
 		Return outBuff[0..outBuffPosn]
 	End Function
 
