@@ -98,7 +98,8 @@ Type TBase64
 	bbdoc: Encodes byte array data @source to a Base64 encoded String, starting at @offset.
 	End Rem
 	Function Encode:String(source:Byte[], offset:Int = 0, options:EBase64Options = EBase64Options.None)
-		Return Encode(source, source.length, offset, options)
+		If offset < 0 Or offset > source.length Throw "Base64 input offset out of range"
+		Return Encode(source, source.length - offset, offset, options)
 	End Function
 	
 	Rem
@@ -154,8 +155,8 @@ Type TBase64
 	bbdoc: Decodes Base64 encoded String @source to an array of Bytes, starting at @offset.
 	End Rem
 	Function Decode:Byte[]( source:String, offset:Int = 0 )
-		
-		Local length:Int = source.length
+		If offset < 0 Or offset > source.length Throw "Base64 input offset out of range"
+		Local length:Int = source.length - offset
 		Local len34:Int   = Length * 3 / 4
 		Local outBuff:Byte[] = New Byte[ len34 ]
 		Local outBuffPosn:Int = 0
@@ -164,7 +165,7 @@ Type TBase64
 		Local b4Posn:Int    = 0
 		Local sbiCrop:Int   = 0
 		Local sbiDecode:Int = 0
-		For Local i:Int = offset Until offset + length
+		For Local i:Int = offset Until source.length
 		
 			sbiCrop = source[i] & $7f
 			sbiDecode = _STANDARD_DECODABET[ sbiCrop ]
