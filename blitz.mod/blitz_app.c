@@ -23,7 +23,39 @@ void bbOnEnd( void (*f)() ){
 	atexit( f );
 }
 
+#ifdef _WIN32
+#include <io.h>
+
+/* Return 0 for byte streams, 1 for a console write, -1 on console failure.
+ * Use the CRT descriptor so freopen and redirected handles are respected. */
+int bbWriteConsole( BBString *text,int toError ){
+	FILE *stream=toError ? stderr : stdout;
+	int fd=_fileno(stream);
+	if( fd<0 || !_isatty(fd) ) return 0;
+	HANDLE handle=(HANDLE)_get_osfhandle(fd);
+	DWORD mode;
+	if( !GetConsoleMode(handle,&mode) ) return 0;
+
+	if( fflush(stream) ) return -1;
+	const BBChar *chars=text->buf;
+	int left=text->length;
+	while( left ){
+		/* Bound the console buffer and keep UTF-16 surrogate pairs together. */
+		DWORD count=left>16384 ? 16384 : left;
+		if( left>16384 && chars[count-1]>=0xd800 && chars[count-1]<=0xdbff ) --count;
+		DWORD written;
+		if( !WriteConsoleW(handle,chars,count,&written,NULL) || !written ) return -1;
+		chars+=written;
+		left-=written;
+	}
+	return 1;
+}
+#endif
+
 void bbWriteStdout( BBString *t ){
+#ifdef _WIN32
+	if( bbWriteConsole(t,0) ) return;
+#endif
 	char *p=(char*)bbStringToUTF8String( t );
 	fprintf( stdout,"%s",p );
 	fflush( stdout );
@@ -31,6 +63,9 @@ void bbWriteStdout( BBString *t ){
 }
 
 void bbWriteStderr( BBString *t ){
+#ifdef _WIN32
+	if( bbWriteConsole(t,1) ) return;
+#endif
 	char *p=(char*)bbStringToUTF8String( t );
 	fprintf( stderr,"%s",p );
 	fflush( stderr );

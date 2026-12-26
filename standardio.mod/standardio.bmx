@@ -130,6 +130,43 @@ Type TCStandardErrIO Extends TStream
 
 End Type
 
+?win32
+Private
+
+Extern "C"
+	Function WriteConsoleText:Int(text:String, toError:Int) = "bbWriteConsole"
+End Extern
+
+' Keep whole Unicode strings intact until we know whether the destination
+' is a console. Pipes, files and replacement streams retain UTF-8 encoding.
+Type TWindowsStandardStream Extends TTextStream
+	Field original:TStream
+	Field toError:Int
+
+	Method New(stream:TStream, errorStream:Int)
+		original = stream
+		toError = errorStream
+		_encoding = ETextStreamFormat.UTF8
+		SetStream(stream)
+	End Method
+
+	Method WriteString(text:String) Override
+		If _stream = original And Not _carried Then
+			_FlushWrite()
+			Select WriteConsoleText(text, toError)
+				Case 1
+					Return
+				Case -1
+					Throw New TStreamWriteException
+			End Select
+		End If
+		Super.WriteString(text)
+	End Method
+End Type
+
+Public
+?
+
 Rem
 bbdoc: BlitzMax Stream object used for Print and Input
 about: The #Print and #Input commands can be redirected by setting the @StandardIOStream Global to an alternative Stream Object.
@@ -139,7 +176,9 @@ Private
 Global embeddedStandardIOInitialized:Int = EmbeddedStandardIOInit()
 Public
 Global StandardIOStream:TStream = New TCStandardIO
-?Not embedded
+?win32
+Global StandardIOStream:TStream = New TWindowsStandardStream(New TCStandardIO, False)
+?Not embedded And Not win32
 Global StandardIOStream:TStream=TTextStream.Create( New TCStandardIO,ETextStreamFormat.UTF8 )
 ?
 
@@ -148,7 +187,9 @@ bbdoc: BlitzMax Stream object used for #ErrPrint
 End Rem
 ?embedded
 Global StandardErrIOStream:TStream = New TCStandardErrIO
-?Not embedded
+?win32
+Global StandardErrIOStream:TStream = New TWindowsStandardStream(New TCStandardErrIO, True)
+?Not embedded And Not win32
 Global StandardErrIOStream:TStream=TTextStream.Create( New TCStandardErrIO,ETextStreamFormat.UTF8 )
 ?
 
