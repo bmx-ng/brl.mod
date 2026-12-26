@@ -20,6 +20,7 @@ ModuleInfo "History: 1.05 Release"
 ModuleInfo "History: Fixed Read/Write using ReadBytes/WriteBytes"
 
 Import BRL.Stream
+Import "window.c"
 
 Rem
 bbdoc: Memory bank
@@ -37,7 +38,7 @@ Type TBank
 	
 	Method Delete()
 		Assert Not _locked
-		If _capacity>=0 And Not _static MemFree _buf, True
+		If Not _static MemFree _buf, True
 	End Method
 
 	Rem
@@ -109,13 +110,19 @@ Type TBank
 	End Rem
 	Method Resize( size:Size_T )
 		Assert _locked=0 Else "Locked banks cannot be resize"
-		Assert _static=0 Else "Static banks cannot be resized"
+		If _static Throw "Static banks cannot be resized"
 		If size>_capacity
 			Local n:Size_T=_capacity*3/2
 			If n<size n=size
 			Local tmp:Byte Ptr=MemAlloc(n, True)
 			MemCopy tmp,_buf,_size
-			MemFree _buf, True
+			If _source Then
+				Local firstWindow:TBank=Self._source
+				firstWindow._source=Null
+				Self._source=Null
+			Else
+				MemFree _buf, True
+			End If
 			_capacity=n
 			_buf=tmp
 		EndIf
@@ -333,11 +340,25 @@ Type TBank
 	Rem
 	bbdoc: Creates a virtual window into the bank.
 	returns: A static bank that references the specified offset and size.
+	about: If the source bank reallocates, the window retains its original allocation.
 	End Rem
 	Method Window:TBank(offset:Size_T, size:Size_T)
 		Assert offset>=0 And offset + size<_size Else "Illegal bank offset"
-		Local bank:TBank = CreateStatic(_buf + offset, size)
-		bank._source = Self
+		Local buf:Byte Ptr=_buf
+		If offset buf:+offset
+		Local base:Byte Ptr
+		If Not _static And Not _source base=_buf
+		Local bank:TBank=NewBankWindow(base)
+		bank._buf=buf
+		bank._size=size
+		bank._capacity=size
+		bank._static=True
+		If _source And _source._static Then
+			bank._source=_source
+		Else
+			bank._source=Self
+			If Not _static _source=bank
+		End If
 		Return bank
 	End Method
 
@@ -842,3 +863,8 @@ end rem
 Function WriteBank:Long( bank:TBank,stream:TStream,offset:Size_T,count:Long )
 	Return bank.Write( stream,offset,count )
 End Function
+
+Private
+Extern "C"
+	Function NewBankWindow:TBank(base:Byte Ptr)="brl_bank_window"
+End Extern
