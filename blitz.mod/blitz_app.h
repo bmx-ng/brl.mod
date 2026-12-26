@@ -38,6 +38,7 @@ void bbUDelay( int microseconds );
 void		bbStartup( int argc,char *argv[],void *dummy1,void *dummy2 );
 
 #ifdef _WIN32
+int bbWriteConsole( BBString *text,int toError );
 HICON bbAppIcon(HINSTANCE hInstance);
 #endif
 
