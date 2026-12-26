@@ -130,3 +130,110 @@ Type TSaveTextTest Extends TTest
 		AssertEquals(text, LoadText(bank))
 	End Method
 End Type
+
+Type TShortWriter Extends TBankStream
+	Field calls:Int
+	Field limit:Int = 3
+	Field stopAt:Long = -1
+
+	Method Write:Long(buf:Byte Ptr, count:Long) Override
+		calls :+ 1
+		If stopAt >= 0 Then count = Min(count, stopAt - Pos())
+		Return Super.Write(buf, Min(count, Long(limit)))
+	End Method
+End Type
+
+Type TCustomTextWriter Extends TTextStream
+	Field chars:String
+	Method WriteChar(c:Int) Override
+		chars :+ Chr(c)
+	End Method
+End Type
+
+Type TWriteStringTest Extends TTest
+	Method CustomCharacterWriter() { test }
+		Local custom:TCustomTextWriter = New TCustomTextWriter
+		custom.WriteLine("Привет")
+		AssertEquals("Привет~r~n", custom.chars)
+	End Method
+
+	Method CompareEncoding(text:String, encoding:ETextStreamFormat)
+		Local expected:TBank = CreateBank()
+		Local actual:TBank = CreateBank()
+		Local scalar:TTextStream = TTextStream.Create(CreateBankStream(expected), encoding)
+		Local bulk:TTextStream = TTextStream.Create(CreateBankStream(actual), encoding)
+		For Local i:Int = 0 Until text.Length
+			scalar.WriteChar(text[i])
+		Next
+		bulk.WriteString(text)
+		AssertEquals(Int(expected.Size()), Int(actual.Size()))
+		If expected.Size() Then AssertEquals(String.FromBytes(expected.Buf(), Int(expected.Size())), String.FromBytes(actual.Buf(), Int(actual.Size())))
+	End Method
+
+	Method EncodingBoundaries() { test }
+		Local pair:String = Chr($d83d) + Chr($de80)
+		Local sample:String = Chr(0) + Chr(127) + Chr(128) + Chr(255) + Chr(256) + Chr($7ff) + Chr($800) + Chr($d7ff) + pair + Chr($e000) + Chr($ffff)
+		For Local i:Int = 0 Until 8
+			sample :+ sample
+		Next
+		For Local encoding:ETextStreamFormat = EachIn [ETextStreamFormat.LATIN1, ETextStreamFormat.UTF8, ETextStreamFormat.UTF16BE, ETextStreamFormat.UTF16LE]
+			CompareEncoding("", encoding)
+			CompareEncoding(sample, encoding)
+			For Local size:Int = 248 To 260
+				CompareEncoding("x"[..size] + pair + "Я東", encoding)
+			Next
+		Next
+	End Method
+
+	Method SurrogatesAcrossCalls() { test }
+		Local bank:TBank = CreateBank()
+		Local stream:TTextStream = TTextStream.Create(CreateBankStream(bank), ETextStreamFormat.UTF8)
+		stream.WriteString("x" + Chr($d83d))
+		stream.WriteString("")
+		AssertEquals(1, Int(bank.Size()))
+		stream.WriteString(Chr($de80) + Chr($d83d))
+		stream.WriteChar($de80)
+		stream.WriteChar($d83d)
+		stream.WriteLine(Chr($de80))
+		Local expected:String = "x🚀🚀🚀~r~n"
+		AssertEquals(expected, String.FromUTF8Bytes(bank.Buf(), Int(bank.Size())))
+	End Method
+
+	Method RawBytesBeforeText() { test }
+		Local bank:TBank = CreateBank()
+		Local stream:TTextStream = TTextStream.Create(CreateBankStream(bank), ETextStreamFormat.UTF8)
+		Local b:Byte = $ab
+		stream.Write(Varptr b, 1)
+		stream.WriteLine("abc")
+		AssertEquals("AB~r~nabc~r~n", String.FromBytes(bank.Buf(), Int(bank.Size())))
+	End Method
+
+	Method ShortWrites() { test }
+		Local bank:TBank = CreateBank()
+		Local target:TShortWriter = New TShortWriter
+		target._bank = bank
+		Local stream:TTextStream = TTextStream.Create(target, ETextStreamFormat.UTF8)
+		Local text:String = "Русский файл" + Chr(0) + "東京🚀"
+		stream.WriteString(text)
+		AssertEquals(text, String.FromUTF8Bytes(bank.Buf(), Int(bank.Size())))
+		AssertTrue(target.calls > 1 And target.calls < Int(bank.Size()))
+		target.limit = 1024
+		target.calls = 0
+		stream.WriteString("x"[..4096])
+		AssertTrue(target.calls > 0 And target.calls <= 32)
+	End Method
+
+	Method FailedWrite() { test }
+		Local target:TShortWriter = New TShortWriter
+		target._bank = CreateBank()
+		target.stopAt = 5
+		Local stream:TTextStream = TTextStream.Create(target, ETextStreamFormat.UTF8)
+		Try
+			stream.WriteString("hello world")
+		Catch ex:TStreamWriteException
+			AssertEquals(5, Int(target.Pos()))
+			Return
+		End Try
+		Fail("Expected a short write to raise TStreamWriteException")
+	End Method
+End Type
