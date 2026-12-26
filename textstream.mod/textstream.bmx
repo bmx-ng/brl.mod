@@ -185,11 +185,85 @@ Type TTextStream Extends TStreamWrapper
 	
 	Method WriteString( str:String ) Override
 		_FlushWrite
-		For Local i:Int=0 Until str.length
-			WriteChar str[i]
-		Next
+		If Not str.Length Then Return
+
+		' Custom text streams may override WriteChar or _WriteByte. Only the
+		' factory opts its own plain TTextStream instances into bulk encoding.
+		If Not _bulkWrite Then
+			For Local index:Int = 0 Until str.Length
+				WriteChar str[index]
+			Next
+			Return
+		End If
+
+		' Keep temporary storage bounded, even for a whole file. WriteBytes
+		' retries short writes on the underlying stream (our Write emits hex).
+		Const capacity:Int = 256
+		Local StaticArray buf:Byte[capacity]
+		Local i:Int
+		If _carried Then
+			WriteChar str[0]
+			i = 1
+		End If
+		While i < str.Length
+			Local n:Int
+			Select _encoding
+			Case ETextStreamFormat.LATIN1
+				n = Min(capacity, str.Length - i)
+				For Local j:Int = 0 Until n
+					buf[j] = str[i + j]
+				Next
+				i :+ n
+			Case ETextStreamFormat.UTF16BE, ETextStreamFormat.UTF16LE
+				Local lo:Int = Int(_encoding = ETextStreamFormat.UTF16BE)
+				Local hi:Int = 1 - lo
+				Local count:Int = Min(capacity / 2, str.Length - i)
+				For Local j:Int = 0 Until count
+					Local c:Int = str[i + j]
+					buf[j * 2 + lo] = c
+					buf[j * 2 + hi] = c Shr 8
+				Next
+				i :+ count
+				n = count * 2
+			Case ETextStreamFormat.UTF8
+				' Leave enough room for a complete four-byte sequence.
+				While i < str.Length And n <= capacity - 4
+					Local c:Int = str[i]
+					i :+ 1
+					If c < 128 Then
+						buf[n] = c
+						n :+ 1
+					Else If c < 2048 Then
+						buf[n] = (c Shr 6) | $c0
+						buf[n + 1] = (c & $3f) | $80
+						n :+ 2
+					Else If c < $d800 Or c > $dbff Then
+						buf[n] = (c Shr 12) | $e0
+						buf[n + 1] = ((c Shr 6) & $3f) | $80
+						buf[n + 2] = (c & $3f) | $80
+						n :+ 3
+					Else
+						If i = str.Length Then
+							If n Then _stream.WriteBytes(buf, n)
+							_carried = c
+							Return
+						End If
+						c = ((c - $d800) Shl 10) + (str[i] - $dc00) + $10000
+						i :+ 1
+						buf[n] = (c Shr 18) | $f0
+						buf[n + 1] = ((c Shr 12) & $3f) | $80
+						buf[n + 2] = ((c Shr 6) & $3f) | $80
+						buf[n + 3] = (c & $3f) | $80
+						n :+ 4
+					End If
+				Wend
+			Default
+				Return
+			End Select
+			If n Then _stream.WriteBytes(buf, n)
+		Wend
 	End Method
-	
+
 	Method ReadChar:Int()
 		Local c:Int
 		If _carried Then
@@ -284,6 +358,7 @@ Type TTextStream Extends TStreamWrapper
 	Function Create:TTextStream( stream:TStream,encoding:ETextStreamFormat )
 		Local t:TTextStream=New TTextStream
 		t._encoding=encoding
+		t._bulkWrite=True
 		t.SetStream stream
 		Return t
 	End Function
@@ -316,6 +391,7 @@ Type TTextStream Extends TStreamWrapper
 	Field _encoding:ETextStreamFormat
 	Field _bufcount:Int
 	Field _carried:Int
+	Field _bulkWrite:Int
 	
 End Type
 	
