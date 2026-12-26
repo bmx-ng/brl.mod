@@ -81,16 +81,33 @@ BBString *bbReadStdin(){
 	for(;;){
 		int t_sz;
 		char buf[BUF_SIZE],*p;
-		fgets( buf,BUF_SIZE,stdin );
+		if( !fgets( buf,BUF_SIZE,stdin ) ){
+			if( ferror(stdin) ){
+				bbMemFree( str );
+				bbExThrowCString( "Unable to read stdin" );
+			}
+			break;
+		}
 		buf[BUF_SIZE-1]=0;
 		if( (p=strchr( buf,'\n' )) ){
 			t_sz=p-buf;
-			if( t_sz && isspace(buf[t_sz-1]) ) --t_sz;
+			if( t_sz && isspace((unsigned char)buf[t_sz-1]) ) --t_sz;
 		}else{
 			t_sz=strlen( buf );
 		}
-		str=(char*)bbMemExtend( str,sz,sz+t_sz );
-		bbMemCopy( str+sz,buf,t_sz );
+		if( t_sz>INT_MAX-sz ){
+			bbMemFree( str );
+			bbExThrowCString( "Stdin input is too large" );
+		}
+		if( t_sz ){
+			char *tmp=(char*)bbMemExtend( str,sz,sz+t_sz );
+			if( !tmp ){
+				bbMemFree( str );
+				bbExThrowCString( "Unable to allocate stdin input" );
+			}
+			str=tmp;
+			bbMemCopy( str+sz,buf,t_sz );
+		}
 		sz+=t_sz;
 		if( t_sz<BUF_SIZE-1 ) break;
 	}
