@@ -165,6 +165,7 @@ Type TOpenALSound Extends TSound
 			sample=sample.Convert( SF_STEREO16LE )
 ?
 		End Select
+		If Not sample Return Null
 		
 		Local buffer:Int=-1
 		alGenBuffers 1,Varptr buffer

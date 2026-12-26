@@ -59,6 +59,7 @@ Type TAudioSample
 	end rem
 	Method Copy:TAudioSample()
 		Local t:TAudioSample = Create( length,hertz,format )
+		If Not t Return Null
 		CopySamples( samples,t.samples,format,length )
 		Return t
 	End Method
@@ -69,6 +70,7 @@ Type TAudioSample
 	end rem
 	Method Convert:TAudioSample( to_format:Int )
 		Local t:TAudioSample = Create( length,hertz,to_format )
+		If Not t Return Null
 		ConvertSamples( samples,format,t.samples,to_format,length )
 		Return t
 	End Method
@@ -78,9 +80,14 @@ Type TAudioSample
 	returns: A new audio sample object
 	end rem
 	Function Create:TAudioSample( length:Int,hertz:Int,format:Int )
+		If length<0 Or format<0 Or format>=BytesPerSample.length Return Null
+		Local frameBytes:Int = BytesPerSample[format]
+		If frameBytes<=0 Return Null
+		Local capacity:Long = Long(length)*frameBytes
+		If Long(Size_T(capacity))<>capacity Return Null
 		Local t:TAudioSample = New TAudioSample
-		Local capacity:Long = length*BytesPerSample[format]
 		t.samples = MemAlloc( Size_T(capacity) )
+		If capacity>0 And Not t.samples Return Null
 		t.length = length
 		t.hertz = hertz
 		t.format = format
