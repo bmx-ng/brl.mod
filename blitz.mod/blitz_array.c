@@ -356,21 +356,22 @@ void bbArrayCopy(BBArray * srcArr, int srcPos, BBArray * dstArr, int dstPos, int
 		brl_blitz_RuntimeError(bbStringFromCString("Incompatible array element types for copy"));
 	}
 	
-	if (srcPos + length > srcArr->scales[0]) {
+	if (srcPos > srcArr->scales[0] || length > srcArr->scales[0] - srcPos) {
 		brl_blitz_ArrayBoundsError();
 	}
 
-	if (dstPos + length > dstArr->scales[0]) {
+	if (dstPos > dstArr->scales[0] || length > dstArr->scales[0] - dstPos) {
 		brl_blitz_ArrayBoundsError();
 	}
 	
 	int flags = 0;
 	int size = arrayCellSize(srcArr->type, srcArr->data_size, &flags);
+	if( !size ) return;
 	
-	char * src = (char*)BBARRAYDATA(srcArr, 1) + srcPos * size;
-	char * dst = (char*)BBARRAYDATA(dstArr, 1) + dstPos * size;
+	char * src = (char*)BBARRAYDATA(srcArr, 1) + (size_t)srcPos * size;
+	char * dst = (char*)BBARRAYDATA(dstArr, 1) + (size_t)dstPos * size;
 	
-	memmove(dst, src, length * size);
+	memmove(dst, src, (size_t)length * size);
 }
 
 BBArray *bbArrayConcat( const char *type,BBArray *x,BBArray *y ){
