@@ -20,6 +20,13 @@ ModuleInfo "History: 1.05 Release"
 ModuleInfo "History: Fixed Read/Write using ReadBytes/WriteBytes"
 
 Import BRL.Stream
+Import "bank_copy.h"
+
+Private
+Extern
+	Function _IsExactBank:Int(bank:TBank) = "int brl_bank_isExact(struct brl_bank_TBank_obj*)!"
+End Extern
+Public
 
 Rem
 bbdoc: Memory bank
@@ -101,25 +108,20 @@ Type TBank
 	bbdoc: Resize a bank
 	End Rem
 	Method Resize( size:Int )
-		Resize(Size_T(size))
+		If size<0 Throw "Illegal bank size"
+		' Derived banks can override Resize(Size_T).
+		If _IsExactBank(Self) Then
+			_ResizeBank(Self, Size_T(size))
+		Else
+			Resize(Size_T(size))
+		End If
 	End Method
 	
 	Rem
 	bbdoc: Resize a bank
 	End Rem
 	Method Resize( size:Size_T )
-		Assert _locked=0 Else "Locked banks cannot be resize"
-		Assert _static=0 Else "Static banks cannot be resized"
-		If size>_capacity
-			Local n:Size_T=_capacity*3/2
-			If n<size n=size
-			Local tmp:Byte Ptr=MemAlloc(n, True)
-			MemCopy tmp,_buf,_size
-			MemFree _buf, True
-			_capacity=n
-			_buf=tmp
-		EndIf
-		_size=size
+		_ResizeBank(Self, size)
 	End Method
 	
 	Rem
@@ -385,6 +387,7 @@ Type TBank
 	Function Create:TBank( size:Size_T )
 		Local bank:TBank=New TBank
 		bank._buf=MemAlloc( size, True )
+		If size And Not bank._buf Throw "Unable to allocate bank"
 		bank._size=size
 		bank._capacity=size
 		Return bank
@@ -395,7 +398,7 @@ Type TBank
 	returns: A new TBank object with an initial size of @size
 	End Rem
 	Function Create:TBank( size:Int )
-		Assert size>=0 Else "Illegal bank size"
+		If size<0 Throw "Illegal bank size"
 		Return Create(Size_T(size))
 	End Function
 	
@@ -415,7 +418,7 @@ Type TBank
 	bbdoc: Create a bank from an existing block of memory
 	End Rem
 	Function CreateStatic:TBank( buf:Byte Ptr,size:Int )
-		Assert size>=0 Else "Illegal bank size"
+		If size<0 Throw "Illegal bank size"
 		Return CreateStatic(buf, Size_T(size))
 	End Function
 
@@ -841,4 +844,30 @@ returns: The number of bytes successfully written to the Stream
 end rem
 Function WriteBank:Long( bank:TBank,stream:TStream,offset:Size_T,count:Long )
 	Return bank.Write( stream,offset,count )
+End Function
+
+Private
+
+Function _ResizeBank( bank:TBank,size:Size_T )
+	If bank._locked | bank._static Then
+		If bank._locked Throw "Locked banks cannot be resized"
+		Throw "Static banks cannot be resized"
+	End If
+	If size<=bank._capacity Then
+		bank._size=size
+	Else
+		_GrowBank(bank, size)
+	End If
+End Function
+
+Function _GrowBank( bank:TBank,size:Size_T )
+	Local n:Size_T=bank._capacity+bank._capacity/2
+	If n<bank._capacity Or n<size n=size
+	Local tmp:Byte Ptr=MemAlloc(n, True)
+	If Not tmp Throw "Unable to resize bank"
+	If bank._size MemCopy tmp,bank._buf,bank._size
+	MemFree bank._buf, True
+	bank._capacity=n
+	bank._buf=tmp
+	bank._size=size
 End Function
