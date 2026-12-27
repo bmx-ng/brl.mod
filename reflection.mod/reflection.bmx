@@ -451,6 +451,15 @@ Function TypeTagForId$(id:TTypeId)
 End Function
 
 Function TypeIdForTag:TTypeId(ty$)
+	Return _TypeIdForTag(ty, 0)
+End Function
+
+Private
+
+' bcc2 appends W to each stdcall signature. Only a return type can carry
+' that suffix. Resolve real types first, including WParam (W) and names
+' ending in W. Nested function returns can carry more than one suffix.
+Function _TypeIdForTag:TTypeId(ty:String, returnDepth:Int)
 	Select ty
 		Case "b" Return ByteTypeId
 		Case "s" Return ShortTypeId
@@ -492,7 +501,7 @@ Function TypeIdForTag:TTypeId(ty$)
 				c :+ 1
 			Forever
 			ty = ty[c + 1..]
-			Local id:TTypeId = TypeIdForTag(ty)
+			Local id:TTypeId = _TypeIdForTag(ty, returnDepth)
 			If id Then
 				id = id.ArrayType(dimensions)
 			End If
@@ -502,17 +511,23 @@ Function TypeIdForTag:TTypeId(ty$)
 			If ty.Contains("<") Then prefix = ty[..ty.Find("<")]
 			Local i:Int = prefix.FindLast(".")
 			If i <> -1 ty = ty[i + 1..] Else ty = ty[1..]
-			Return TTypeId.ForName(ty)
+			Local named:TTypeId = TTypeId.ForName(ty)
+			While Not named And returnDepth > 0 And ty.EndsWith("W")
+				ty = ty[..ty.length - 1]
+				returnDepth :- 1
+				named = TTypeId.ForName(ty)
+			Wend
+			Return named
 		Case ty.StartsWith("*") ' pointer
 			ty = ty[1..]
-			Local id:TTypeId = TypeIdForTag(ty)
+			Local id:TTypeId = _TypeIdForTag(ty, returnDepth)
 			If id Then
 				id = id.PointerType()
 			EndIf
 			Return id
 		Case ty.StartsWith("&") ' var
 			ty = ty[1..]
-			Local id:TTypeId = TypeIdForTag(ty)
+			Local id:TTypeId = _TypeIdForTag(ty, returnDepth)
 			If id Then
 				id = id.VarType()
 			EndIf
@@ -528,7 +543,8 @@ Function TypeIdForTag:TTypeId(ty$)
 			Next
 			Local params:String = ty[1..idx]
 			Local ret:String = ty[idx + 1..]
-			Local retType:TTypeId = TypeIdForTag(ret), argTypes:TTypeId[]
+			If Not managedClosure Then returnDepth :+ 1
+			Local retType:TTypeId = _TypeIdForTag(ret, returnDepth), argTypes:TTypeId[]
 			If params.length > 0 Then
 				Local i:Int
 				Local b:Int
@@ -591,15 +607,14 @@ Function TypeIdForTag:TTypeId(ty$)
 			Return Null
 	End Select
 	
+	If returnDepth > 0 And ty.length > 1 And ty.EndsWith("W") Then
+		Return _TypeIdForTag(ty[..ty.length - 1], returnDepth - 1)
+	End If
 	ThrowError ty
 	Function ThrowError(ty:String)
 		Throw "TypeIdForTag error: ~q" + ty + "~q"
 	End Function
 End Function
-
-
-
-Private
 
 Enum EModifiers Flags
 	IsPrivate

@@ -403,7 +403,55 @@ Type TArrayReflectionTest Extends TTest
 	End Method
 End Type
 
+Type TCallbackResultW
+End Type
+
+?win32
+Type TCallbackHolder
+	Field callback:Int(cookie:WParam, buffer:Byte Ptr, count:Int, used:Int Ptr) "win32"
+	Field word:WParam() "win32"
+	Field address:Byte Ptr() "win32"
+End Type
+?
+
 Type TFunctionAndMethodTypesTest Extends TTest
+	?win32
+	Method testWin32CallbackFields() { test }
+		Local model:TTypeId = TTypeId.ForObject(New TCallbackHolder)
+		AssertEquals("TCallbackHolder", model.Name())
+		Local signature:TTypeId = model.FindField("callback").TypeId()
+		AssertEquals(True, signature.ReturnType() = IntTypeId)
+		Local args:TTypeId[] = signature.ArgTypes()
+		AssertEquals(4, args.Length)
+		AssertEquals(True, args[0] = WParamTypeId)
+		AssertEquals(True, args[1] = ByteTypeId.PointerType())
+		AssertEquals(True, args[2] = IntTypeId)
+		AssertEquals(True, args[3] = IntTypeId.PointerType())
+		AssertEquals(True, model.FindField("word").TypeId().ReturnType() = WParamTypeId)
+		AssertEquals(True, model.FindField("address").TypeId().ReturnType() = ByteTypeId.PointerType())
+	End Method
+
+	Method testWParamCallbackTags() { test }
+		AssertEquals(True, TypeIdForTag("W") = WParamTypeId)
+		AssertEquals(True, TypeIdForTag("()W").ReturnType() = WParamTypeId)
+		AssertEquals(True, TypeIdForTag("()WW").ReturnType() = WParamTypeId)
+		AssertEquals(True, TypeIdForTag("()*W").ReturnType() = WParamTypeId.PointerType())
+		AssertEquals(True, TypeIdForTag("()*WW").ReturnType() = WParamTypeId.PointerType())
+	End Method
+	?
+
+	Method testCallbackConventionTags() { test }
+		Local signature:TTypeId = TypeIdForTag("((i,*b)iW,i)*bW")
+		AssertEquals(True, signature.ReturnType() = ByteTypeId.PointerType())
+		AssertEquals(2, signature.ArgTypes().Length)
+		AssertEquals(True, signature.ArgTypes()[0].ReturnType() = IntTypeId)
+		AssertEquals(True, signature.ArgTypes()[1] = IntTypeId)
+		AssertEquals(True, TypeIdForTag("()(i)iWW").ReturnType().ReturnType() = IntTypeId)
+		Local resultType:TTypeId = TTypeId.ForObject(New TCallbackResultW)
+		AssertEquals(True, TypeIdForTag("():TCallbackResultW").ReturnType() = resultType)
+		AssertEquals(True, TypeIdForTag("():TCallbackResultWW").ReturnType() = resultType)
+	End Method
+
 	Method testCallbackWithGenericReturn() { test }
 		Local signature:TTypeId = TypeIdForTag("(!(i,$):TTreeMap<string,int>,i)")
 		Local args:TTypeId[] = signature.ArgTypes()
