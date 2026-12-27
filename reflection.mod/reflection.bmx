@@ -430,6 +430,12 @@ Function TypeTagForId$(id:TTypeId)
 			Next
 			s = "(" + s + ")"
 			If id._retType Then s :+ TypeTagForId(id._retType)
+			If id.IsStdCall() Then
+				s :+ "!W"
+			Else If s.EndsWith("!W") Or s.EndsWith("!C") Then
+				' Keep the returned callback's marker separate from its factory.
+				s :+ "!C"
+			End If
 			Return s
 		Case id.ExtendsType(ClosureTypeId)
 			Local s:String
@@ -451,15 +457,16 @@ Function TypeTagForId$(id:TTypeId)
 End Function
 
 Function TypeIdForTag:TTypeId(ty$)
-	Return _TypeIdForTag(ty, 0)
+	Local oldMarkers:Int
+	Return _TypeIdForTag(ty, 0, oldMarkers)
 End Function
 
 Private
 
-' bcc2 appends W to each stdcall signature. Only a return type can carry
+' Older bcc2 versions appended a bare W. Only a return type can carry
 ' that suffix. Resolve real types first, including WParam (W) and names
 ' ending in W. Nested function returns can carry more than one suffix.
-Function _TypeIdForTag:TTypeId(ty:String, returnDepth:Int)
+Function _TypeIdForTag:TTypeId(ty:String, returnDepth:Int, oldMarkers:Int Var)
 	Select ty
 		Case "b" Return ByteTypeId
 		Case "s" Return ShortTypeId
@@ -501,7 +508,7 @@ Function _TypeIdForTag:TTypeId(ty:String, returnDepth:Int)
 				c :+ 1
 			Forever
 			ty = ty[c + 1..]
-			Local id:TTypeId = _TypeIdForTag(ty, returnDepth)
+			Local id:TTypeId = _TypeIdForTag(ty, returnDepth, oldMarkers)
 			If id Then
 				id = id.ArrayType(dimensions)
 			End If
@@ -515,19 +522,20 @@ Function _TypeIdForTag:TTypeId(ty:String, returnDepth:Int)
 			While Not named And returnDepth > 0 And ty.EndsWith("W")
 				ty = ty[..ty.length - 1]
 				returnDepth :- 1
+				oldMarkers :+ 1
 				named = TTypeId.ForName(ty)
 			Wend
 			Return named
 		Case ty.StartsWith("*") ' pointer
 			ty = ty[1..]
-			Local id:TTypeId = _TypeIdForTag(ty, returnDepth)
+			Local id:TTypeId = _TypeIdForTag(ty, returnDepth, oldMarkers)
 			If id Then
 				id = id.PointerType()
 			EndIf
 			Return id
 		Case ty.StartsWith("&") ' var
 			ty = ty[1..]
-			Local id:TTypeId = _TypeIdForTag(ty, returnDepth)
+			Local id:TTypeId = _TypeIdForTag(ty, returnDepth, oldMarkers)
 			If id Then
 				id = id.VarType()
 			EndIf
@@ -543,8 +551,16 @@ Function _TypeIdForTag:TTypeId(ty:String, returnDepth:Int)
 			Next
 			Local params:String = ty[1..idx]
 			Local ret:String = ty[idx + 1..]
-			If Not managedClosure Then returnDepth :+ 1
-			Local retType:TTypeId = _TypeIdForTag(ret, returnDepth), argTypes:TTypeId[]
+			Local useStdCall:Int
+			If Not managedClosure Then
+				useStdCall = ret.EndsWith("!W")
+				If useStdCall Or ret.EndsWith("!C") Then
+					ret = ret[..ret.length - 2]
+				Else
+					returnDepth :+ 1
+				End If
+			End If
+			Local retType:TTypeId = _TypeIdForTag(ret, returnDepth, oldMarkers), argTypes:TTypeId[]
 			If params.length > 0 Then
 				Local i:Int
 				Local b:Int
@@ -592,15 +608,21 @@ Function _TypeIdForTag:TTypeId(ty:String, returnDepth:Int)
 				
 				i = 0
 				For Local s:String = EachIn args
-					argTypes[i] = TypeIdForTag(s)
+					argTypes[i] = TypeIdForTag(s.Trim())
 					If Not argTypes[i] Then argTypes[i] = ObjectTypeId
 					i :+ 1
 				Next
 			End If
 			If Not retType Then retType = ObjectTypeId
-			'retType._functionType = Null
 			If managedClosure Then Return retType.ClosureType(argTypes)
-			Return retType.FunctionType(argTypes)
+			' A partial set of old suffixes cannot identify which nested call was stdcall.
+			If oldMarkers And oldMarkers = returnDepth Then
+				useStdCall = True
+				oldMarkers :- 1
+			Else
+				oldMarkers = 0
+			End If
+			Return retType.FunctionType(argTypes, useStdCall)
 
 		Case ty.StartsWith("#") ' extern type/interface
 			' TODO: extern type/interface support is to be added 
@@ -608,7 +630,8 @@ Function _TypeIdForTag:TTypeId(ty:String, returnDepth:Int)
 	End Select
 	
 	If returnDepth > 0 And ty.length > 1 And ty.EndsWith("W") Then
-		Return _TypeIdForTag(ty[..ty.length - 1], returnDepth - 1)
+		oldMarkers :+ 1
+		Return _TypeIdForTag(ty[..ty.length - 1], returnDepth - 1, oldMarkers)
 	End If
 	ThrowError ty
 	Function ThrowError(ty:String)
@@ -961,6 +984,14 @@ Type TMember Abstract
 		Return _typeId
 	End Method
 	
+	Rem
+	bbdoc: Returns True if the member's signature specifies the StdCall calling convention.
+	about: Legacy bcc omits this information, so its reflected members return False.
+	End Rem
+	Method IsStdCall:Int()
+		Return _typeId And _typeId._stdCall
+	End Method
+
 	Rem
 	bbdoc: Determine if this member has the "Public" access modifier
 	End Rem	
@@ -2749,9 +2780,18 @@ Type TTypeId Extends TMember
 	End Method
 	
 	Rem
-	bbdoc: Get function type with this return type
+	bbdoc: Returns True if this function type specifies the StdCall calling convention.
 	End Rem
-	Method FunctionType:TTypeId(argTypes:TTypeId[] = Null)
+	Method IsStdCall:Int() Override
+		Return _stdCall
+	End Method
+
+	Rem
+	bbdoc: Get function type with this return type
+	about: Set @useStdCall to True for a StdCall function pointer.
+	End Rem
+	Method FunctionType:TTypeId(argTypes:TTypeId[] = Null, useStdCall:Int = False)
+		useStdCall = useStdCall <> 0
 		Try
 			ReflectionMutex.Lock
 			If _functionTypes.Length <= argTypes.Length Then
@@ -2759,6 +2799,7 @@ Type TTypeId Extends TMember
 			Else If _functionTypes[argTypes.Length] Then
 				#FindFunctionType
 				For Local t:TTypeId = EachIn _functionTypes[argTypes.Length]
+					If t._stdCall <> useStdCall Then Continue
 					For Local a:Int = 0 Until argTypes.Length
 						If t._argTypes[a] <> argTypes[a] Then Continue FindFunctionType
 					Next
@@ -2771,7 +2812,10 @@ Type TTypeId Extends TMember
 				If argsStr Then argsStr :+ ", "
 				argsStr :+ arg.Name()
 			Next
-			Local t:TTypeId = New TTypeId.Init(_name + "(" + argsStr + ")", FunctionTypeId._size)
+			Local signature:String = _name + "(" + argsStr + ")"
+			If useStdCall Then signature :+ " StdCall"
+			Local t:TTypeId = New TTypeId.Init(signature, FunctionTypeId._size)
+			t._stdCall = useStdCall
 			t._retType = Self
 			t._argTypes = argTypes
 			'If _super Then
@@ -4508,7 +4552,9 @@ Type TTypeId Extends TMember
 				Local baseType:TTypeId = ForName_(name[..name.length - 3])
 				Return baseType.VarType()
 			' function pointers
-			Else If name[name.length - 1] = Asc(")")
+			Else If name[name.length - 1] = Asc(")") Or NameEndsWith(name, ") StdCall")
+				Local useStdCall:Int = NameEndsWith(name, ") StdCall")
+				If useStdCall Then name = name[..name.length - " StdCall".length]
 				Local depth:Int = 1
 				Local c:Int
 				For c = name.Length - 2 To 0 Step -1
@@ -4563,9 +4609,9 @@ Type TTypeId Extends TMember
 							If Not argTypes[a] Then Return Null
 						Next
 						
-						Return returnType.FunctionType(argTypes)
+						Return returnType.FunctionType(argTypes, useStdCall)
 					Else
-						Return returnType.FunctionType(Null)
+						Return returnType.FunctionType(Null, useStdCall)
 					End If
 				Else 
 					Return Null
@@ -4995,6 +5041,7 @@ Type TTypeId Extends TMember
 	Field _dimensions:Int
 	Field _argTypes:TTypeId[]
 	Field _retType:TTypeId
+	Field _stdCall:Int
 	Field _underlyingType:TTypeId
 	Field _isFlagsEnum:Byte
 	
