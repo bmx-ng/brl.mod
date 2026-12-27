@@ -411,6 +411,9 @@ Type TCallbackHolder
 	Field callback:Int(cookie:WParam, buffer:Byte Ptr, count:Int, used:Int Ptr) "win32"
 	Field word:WParam() "win32"
 	Field address:Byte Ptr() "win32"
+	Field notify() "win32"
+	Field plain:WParam()
+	Field cdeclCallback:Int(cookie:WParam, buffer:Byte Ptr, count:Int, used:Int Ptr)
 End Type
 ?
 
@@ -421,6 +424,20 @@ Type TFunctionAndMethodTypesTest Extends TTest
 		AssertEquals("TCallbackHolder", model.Name())
 		Local signature:TTypeId = model.FindField("callback").TypeId()
 		AssertEquals(True, signature.ReturnType() = IntTypeId)
+		AssertEquals(True, model.FindField("plain").TypeId().ReturnType() = WParamTypeId)
+		AssertEquals(False, model.FindField("plain").IsStdCall())
+		AssertEquals(False, model.FindField("cdeclCallback").IsStdCall())
+		?win32 And bmxng2
+		AssertEquals(True, model.FindField("notify").TypeId().ReturnType() = VoidTypeId)
+		AssertEquals(True, model.FindField("notify").IsStdCall())
+		AssertEquals(True, model.FindField("callback").IsStdCall())
+		AssertEquals(True, signature.IsStdCall())
+		AssertEquals(True, model.FindField("word").IsStdCall())
+		AssertEquals(True, model.FindField("address").IsStdCall())
+		AssertEquals(False, signature = model.FindField("cdeclCallback").TypeId())
+		?win32 And Not bmxng2
+		AssertEquals(False, signature.IsStdCall())
+		?win32
 		Local args:TTypeId[] = signature.ArgTypes()
 		AssertEquals(4, args.Length)
 		AssertEquals(True, args[0] = WParamTypeId)
@@ -439,6 +456,42 @@ Type TFunctionAndMethodTypesTest Extends TTest
 		AssertEquals(True, TypeIdForTag("()*WW").ReturnType() = WParamTypeId.PointerType())
 	End Method
 	?
+
+	Method testStdCallIdentity() { test }
+		Local normal:TTypeId = TypeIdForTag("(i)i")
+		Local windows:TTypeId = TypeIdForTag("(i)i!W")
+		AssertEquals(False, normal = windows)
+		AssertEquals(False, normal.IsStdCall())
+		AssertEquals(True, windows.IsStdCall())
+		AssertEquals(True, normal = IntTypeId.FunctionType([IntTypeId]))
+		AssertEquals(True, windows = IntTypeId.FunctionType([IntTypeId], True))
+		AssertEquals(True, windows = TTypeId.ForName(windows.Name()))
+		AssertEquals(True, windows = TypeIdForTag("(i)iW"))
+		AssertEquals(False, IntTypeId.IsStdCall())
+		AssertEquals(False, TypeIdForTag("!(i)i").IsStdCall())
+		AssertEquals(True, TypeIdForTag("()!W").ReturnType() = VoidTypeId)
+		AssertEquals(False, TypeIdForTag("()").IsStdCall())
+		AssertEquals(True, TypeIdForTag("():TCallbackResultW!W").ReturnType() = TTypeId.ForObject(New TCallbackResultW))
+	End Method
+
+	Method testNestedStdCallTags() { test }
+		Local factory:TTypeId = TypeIdForTag("()(i)i!W!C")
+		AssertEquals(False, factory.IsStdCall())
+		AssertEquals(True, factory.ReturnType().IsStdCall())
+		Local outer:TTypeId = TypeIdForTag("()(i)i!W")
+		AssertEquals(True, outer.IsStdCall())
+		AssertEquals(False, outer.ReturnType().IsStdCall())
+		Local both:TTypeId = TypeIdForTag("()(i)i!W!W")
+		AssertEquals(True, both.IsStdCall())
+		AssertEquals(True, both.ReturnType().IsStdCall())
+		Local callback:TTypeId = TypeIdForTag("((i)!W,i)*b!W")
+		AssertEquals(True, callback.ArgTypes()[0].IsStdCall())
+		AssertEquals(True, callback.ReturnType() = ByteTypeId.PointerType())
+		For Local signature:TTypeId = EachIn [factory, outer, both, callback]
+			AssertEquals(True, TypeIdForTag(TypeTagForId(signature)) = signature)
+			AssertEquals(True, TTypeId.ForName(signature.Name()) = signature)
+		Next
+	End Method
 
 	Method testCallbackConventionTags() { test }
 		Local signature:TTypeId = TypeIdForTag("((i,*b)iW,i)*bW")
