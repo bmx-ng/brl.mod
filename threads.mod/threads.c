@@ -1,3 +1,9 @@
+/* Older MinGW defaults hide the Vista condition variable declarations.
+   Request them before blitz.h includes Windows headers so x86 uses WINAPI. */
+#if defined(_WIN32) && (!defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0600)
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600
+#endif
 
 #include <brl.mod/blitz.mod/blitz.h>
 #include <errno.h>
