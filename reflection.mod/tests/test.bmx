@@ -4,7 +4,9 @@ Framework BRL.StandardIO
 Import BRL.Reflection
 Import BRL.MaxUnit
 Import Collections.TreeMap
+?bmxng2
 Import Collections.ArrayList
+?
 
 '------------------------------------------------------------
 ' Test fixtures to reflect over
@@ -83,11 +85,14 @@ Struct SReflectionPair
 	Field x:Double, y:Double
 End Struct
 
+' Legacy bcc emits only the collection name for specialised classes and fields.
+?bmxng2
 Type TGenericFieldFixture
 	Field children:TArrayList<TGenericFieldFixture> = New TArrayList<TGenericFieldFixture>
 	Field indexed:TTreeMap<Int,String[]> = New TTreeMap<Int,String[]>
 	Field groups:TArrayList<TArrayList<Int>> = New TArrayList<TArrayList<Int>>
 End Type
+?
 
 Type TReflectionBasicsTest Extends TTest
 	Method testStructArrayStorage() { test }
@@ -100,6 +105,7 @@ Type TReflectionBasicsTest Extends TTest
 		AssertEquals(True, items[0].y = 0 And items[1].y = 12.5)
 	End Method
 
+	?bmxng2
 	Method testGenericFieldTypes() { test }
 		Local record:TGenericFieldFixture = New TGenericFieldFixture
 		Local model:TTypeId = TTypeId.ForObject(record)
@@ -111,6 +117,7 @@ Type TReflectionBasicsTest Extends TTest
 		AssertEquals(True, TTypeId.ForName("TTreeMap<Int, String[]>") = TTypeId.ForObject(record.indexed))
 		AssertEquals(True, TTypeId.ForName("TArrayList<TArrayList<Int>>") = TTypeId.ForObject(record.groups))
 	End Method
+	?
 
 	Method testTypeIdBasics() { test }
 		Local ti:TTypeId = TTypeId.ForName("TReflFixture")
@@ -398,12 +405,19 @@ End Type
 
 Type TFunctionAndMethodTypesTest Extends TTest
 	Method testCallbackWithGenericReturn() { test }
-		Local map:TTreeMap<String,Int> = New TTreeMap<String,Int>
 		Local signature:TTypeId = TypeIdForTag("(!(i,$):TTreeMap<string,int>,i)")
 		Local args:TTypeId[] = signature.ArgTypes()
 		AssertEquals(2, args.Length)
 		AssertEquals(2, args[0].ArgTypes().Length)
+		AssertEquals(True, args[0].ArgTypes()[0] = IntTypeId)
+		AssertEquals(True, args[0].ArgTypes()[1] = StringTypeId)
+		?bmxng2
+		Local map:TTreeMap<String,Int> = New TTreeMap<String,Int>
 		AssertEquals(True, args[0].ReturnType() = TTypeId.ForObject(map))
+		?Not bmxng2
+		' An unregistered specialised return type falls back to Object.
+		AssertEquals(True, args[0].ReturnType() = ObjectTypeId)
+		?
 		AssertEquals(True, args[1] = IntTypeId)
 	End Method
 
