@@ -55,6 +55,15 @@ Type TAudioSampleLoaderOGG Extends TAudioSampleLoader
 		Local ogg:Byte Ptr=Decode_Ogg(stream,readfunc,seekfunc,closefunc,tellfunc,samples,channels,freq)
 	
 		If Not ogg Return
+		If (channels<>1 And channels<>2) Or samples<=0 Or freq<=0
+			Read_Ogg( ogg,Null,0 )
+			Return
+		EndIf
+		Local size:Long=Long(samples)*2*channels
+		If size>$7fffffff
+			Read_Ogg( ogg,Null,0 )
+			Return
+		EndIf
 
 		Local format
 ?BigEndian
@@ -62,13 +71,20 @@ Type TAudioSampleLoaderOGG Extends TAudioSampleLoader
 ?LittleEndian
 		If channels=1 format=SF_MONO16LE Else format=SF_STEREO16LE
 ?
-		Local size=samples*2*channels
 		Local sample:TAudioSample=TAudioSample.Create( samples,freq,format )
+		If Not sample
+			Read_Ogg( ogg,Null,0 )
+			Return
+		EndIf
+		If size>sample.capacity Or Not sample.samples
+			Read_Ogg( ogg,Null,0 )
+			Return
+		EndIf
 
 		'negative amounts indicate an error, 0 = EOF, >0 = amount of bytes
-		Local bytesRead:Int = Read_Ogg( ogg,sample.samples,size )
+		Local bytesRead:Int = Read_Ogg( ogg,sample.samples,Int(size) )
 		Read_Ogg( ogg,Null,0 )
-		If bytesRead <= 0 Return
+		If bytesRead <> size Return
 
 		Return sample
 

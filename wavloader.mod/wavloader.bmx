@@ -40,6 +40,7 @@ Type TAudioSampleLoaderWAV Extends TAudioSampleLoader
 		If ReadTag( stream )<>"fmt " Return
 
 		Local w_len2=stream.ReadInt()
+		If w_len2<16 Return
 		
 		Local w_comp=stream.ReadShort()
 		If w_comp<>1 Return
@@ -63,6 +64,9 @@ Type TAudioSampleLoaderWAV Extends TAudioSampleLoader
 		Default
 			Return
 		End Select
+		If format<0 Or format>=BytesPerSample.length Return
+		Local frameBytes:Int=BytesPerSample[format]
+		If frameBytes<=0 Return
 
 		If w_len2>16 stream.SkipBytes( w_len2-16 )
 		
@@ -71,13 +75,26 @@ Type TAudioSampleLoaderWAV Extends TAudioSampleLoader
 			Local tag:String=Readtag( stream )
 			If tag<>"data"
 				Local sz=stream.ReadInt()
+				If sz<0 Return
 				stream.SkipBytes( sz )
 				Continue
 			EndIf
 
 			Local w_sizebytes=stream.ReadInt()
-			Local length=w_sizebytes/BytesPerSample[format],hertz=w_hz
+			If w_sizebytes<0 Return
+			If w_sizebytes Mod frameBytes Return
+			Local dataPos:Long=stream.Pos(),streamSize:Long=stream.Size()
+			If dataPos<0 Return
+			If streamSize>0
+				If dataPos>streamSize Or w_sizebytes>streamSize-dataPos Return
+			Else
+				' Validate unknown-size streams before allocating, then rewind.
+				stream.SkipBytes( w_sizebytes )
+				If stream.Seek( dataPos )<>dataPos Return
+			EndIf
+			Local length=w_sizebytes/frameBytes,hertz=w_hz
 			Local t:TAudioSample=TAudioSample.Create( length,hertz,format )
+			If Not t Return
 
 			stream.ReadBytes t.samples,w_sizebytes
 

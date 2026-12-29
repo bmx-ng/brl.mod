@@ -95,6 +95,7 @@ Type TDirectSoundSound Extends TSound
 		Case SF_STEREO16BE
 			sample=sample.Convert( SF_STEREO16LE )
 		End Select
+		If Not sample Return Null
 
 		GCSuspend
 

@@ -175,6 +175,7 @@ Type TFreeAudioAudioDriver Extends TAudioDriver
 			sample=sample.Convert(SF_STEREO16LE)
 ?
 		End Select
+		If Not sample Return Null
 		Local loop_flag:Int
 		If (flags & 1) loop_flag=-1
 		channels=ChannelsPerSample[sample.format]

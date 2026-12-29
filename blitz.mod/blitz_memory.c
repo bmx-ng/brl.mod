@@ -23,6 +23,7 @@ void *bbMemExtendCollectable( void *mem,size_t size,size_t new_size ){
 }
 
 void *bbMemAlloc(size_t size) {
+    if (size > SIZE_MAX - (SIZEALIGN - 1) - sizeof(void*)) return NULL;
     size_t totalSize = size + SIZEALIGN - 1 + sizeof(void*);
     void *p = malloc(totalSize);
     if (!p) {
@@ -50,6 +51,7 @@ void bbMemFree(void *p) {
 void *bbMemExtend( void *mem,size_t size,size_t new_size ){
 	void *p;
 	p=bbMemAlloc( new_size );
+	if (!p) return NULL;
 	if (mem) {
 		bbMemCopy( p,mem,size );
 		bbMemFree( mem );
