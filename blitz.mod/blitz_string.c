@@ -897,13 +897,14 @@ BBString *bbStringTrim( BBString *str ){
 }
 
 BBString *bbStringReplace( BBString *str,BBString *sub,BBString *rep ){
-	int i,d,n,j,p;
+	int i,n,j,p;
 	if( !sub->length ) return str;
 	i=0;n=0;
 	while( (i=bbStringFind(str,sub,i))!=-1 ) {i+=sub->length;n++;}
 	if (!n) return str;
-	d=rep->length-sub->length;
-	BBString *t=bbStringNew( str->length+d*n );
+	uint64_t length=(uint64_t)str->length-(uint64_t)sub->length*n+(uint64_t)rep->length*n;
+	if( length>INT_MAX ) bbExThrowCString( "Replacement output is too large" );
+	BBString *t=bbStringNew( (int)length );
 	i=0;p=0;
 	while( (j=bbStringFind(str,sub,i))!=-1 )
 	{
