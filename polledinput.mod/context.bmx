@@ -82,7 +82,7 @@ Type TPolledInputContext
 	Method FlushKeys(resetStates:Int=True)
 		head=0
 		count=0
-		MemClear(Varptr presses[0],presses.Length*SizeOf(Int))
+		MemClear(Varptr presses[0],Size_T(presses.Length*SizeOf(presses[0])))
 		If resetStates Then MemClear(Varptr keys[0],Size_T(keys.Length))
 	End Method
 
@@ -92,7 +92,7 @@ Type TPolledInputContext
 	End Rem
 	Method FlushMouse(discardMotion:Int=False)
 		MemClear(Varptr buttons[0],Size_T(buttons.Length))
-		MemClear(Varptr clicks[0],clicks.Length*SizeOf(Int))
+		MemClear(Varptr clicks[0],Size_T(clicks.Length*SizeOf(clicks[0])))
 		position[2]=0
 		pending[2]=0
 		If discardMotion Then FlushMotion()
