@@ -1474,68 +1474,65 @@ BBChar *bbStringToWStringBuffer( BBString *str, BBChar * buf, size_t * length ){
 	return buf;
 }
 
+static inline size_t encodeUTF8( const BBChar *p, int len, unsigned char *buf, size_t buflen, int checkCapacity );
+
 unsigned char *bbStringToUTF8String( BBString *str ){
-	int len=str->length;
-	size_t buflen = len * 4 + 1;
-	unsigned char *buf=(unsigned char*)bbMemAlloc( buflen );
-	return bbStringToUTF8StringBuffer(str, buf, &buflen);
+	return bbStringToUTF8StringLen(str, NULL);
 }
 
 unsigned char *bbStringToUTF8StringLen( BBString *str, size_t * length ){
 	int len=str->length;
-	size_t buflen = len * 4 + 1;
+	if( len<0 || (size_t)len>(SIZE_MAX-1)/4 ){
+		bbExThrowCString( "UTF-8 output is too large" );
+	}
+	size_t buflen = (size_t)len * 4 + 1;
 	unsigned char *buf=(unsigned char*)bbMemAlloc( buflen );
-	bbStringToUTF8StringBuffer(str, buf, &buflen);
+	if( !buf ) bbExThrowCString( "Unable to allocate UTF-8 output" );
+	/* Four bytes per code unit plus the terminator already fit. */
+	size_t written = encodeUTF8(str->buf, len, buf, buflen, 0);
 	if (length != NULL) {
-		*length = buflen;
+		*length = written;
 	}
 	return buf;
 }
 
 unsigned char *bbStringToUTF8StringBuffer( BBString *str, unsigned char * buf, size_t * length ){
-	int i=0,len=str->length;
-	size_t buflen = *length;
+	*length = encodeUTF8(str->buf, str->length, buf, *length, 1);
+	return buf;
+}
+
+static inline size_t encodeUTF8( const BBChar *p, int len, unsigned char *buf, size_t buflen, int checkCapacity ){
+	int i=0;
 	unsigned char *q=buf;
-	unsigned short *p=str->buf;
 	while (i < len) {
 		unsigned int c=*p++;
-		if(0xd800 <= c && c <= 0xdbff && i < len - 1) {
-			/* surrogate pair */
-			unsigned int c2 = *p;
-			if(0xdc00 <= c2 && c2 <= 0xdfff) {
-				/* valid second surrogate */
-				c = ((c - 0xd800) << 10) + (c2 - 0xdc00) + 0x10000;
-				++p;
-				++i;
-			}
-		}
 		size_t n = q - buf;
 		if( c<0x80 ){
-			if (buflen <= n+1) break;
+			if (checkCapacity && buflen <= n+1) break;
 			*q++=c;
 		}else if( c<0x800 ){
-			if (buflen <= n+2) break;
+			if (checkCapacity && buflen <= n+2) break;
 			*q++=0xc0|(c>>6);
 			*q++=0x80|(c&0x3f);
-		}else if(c < 0x10000) { 
-			if (buflen <= n+3) break;
-			*q++=0xe0|(c>>12);
-			*q++=0x80|((c>>6)&0x3f);
-			*q++=0x80|(c&0x3f);
-		}else if(c <= 0x10ffff) {
-			if (buflen <= n+4) break;
+		}else if(0xd800 <= c && c <= 0xdbff && i + 1 < len &&
+		         0xdc00 <= *p && *p <= 0xdfff){
+			if (checkCapacity && buflen <= n+4) break;
+			c = ((c - 0xd800) << 10) + (*p++ - 0xdc00) + 0x10000;
+			++i;
 			*q++ = 0xf0|(c>>18);
 			*q++ = 0x80|((c>>12)&0x3f);
 			*q++ = 0x80|((c>>6)&0x3f);
 			*q++ = 0x80|((c&0x3f));
 		}else{
-			bbExThrowCString( "Unicode character out of UTF-8 range" );
+			if (checkCapacity && buflen <= n+3) break;
+			*q++=0xe0|(c>>12);
+			*q++=0x80|((c>>6)&0x3f);
+			*q++=0x80|(c&0x3f);
 		}
 		++i;
 	}
 	*q=0;
-	*length = q - buf;
-	return buf;
+	return q - buf;
 }
 
 BBArray *bbStringSplit( BBString *str,BBString *sep ){
