@@ -922,7 +922,8 @@ int bbStringAsc( BBString *t ){
 
 int bbStringFind( BBString *x,BBString *y,int i ){
 	if( i<0 ) i=0;
-	while( i+y->length<=x->length ){
+	int limit=x->length-y->length;
+	while( i<=limit ){
 		if( charsEqual( x->buf+i,y->buf,y->length ) ) return i;
 		++i;
 	}
@@ -930,9 +931,9 @@ int bbStringFind( BBString *x,BBString *y,int i ){
 }
 
 int bbStringFindLast( BBString *x,BBString *y,int i ){
-	bbassert( i>=0 );
+	if( i<0 || i>x->length || y->length>x->length ) return -1;
 	i=x->length-i;
-	if (i+y->length>x->length) i=x->length-y->length;
+	if( i>x->length-y->length ) i=x->length-y->length;
 	while (i>=0)
 	{
 		if( charsEqual( x->buf+i,y->buf,y->length ) ) return i;
