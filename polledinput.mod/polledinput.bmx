@@ -6,12 +6,13 @@ bbdoc: User input/Polled input
 End Rem
 Module BRL.PolledInput
 
-ModuleInfo "Version: 1.06"
+ModuleInfo "Version: 1.07"
 ModuleInfo "Author: Mark Sibly, Simon Armstrong"
 ModuleInfo "License: zlib/libpng"
 ModuleInfo "Copyright: Blitz Research Ltd"
 ModuleInfo "Modserver: BRL"
 
+ModuleInfo "History: 1.07 Added thread-local input contexts for embedded applications."
 ModuleInfo "History: 1.06"
 ModuleInfo "History: SuperStrict mode."
 ModuleInfo "History: 1.05"
@@ -26,6 +27,9 @@ ModuleInfo "History: 1.01 Release"
 ModuleInfo "History: Fixed charQueue bug"
 
 Import BRL.System
+?Threaded
+Import BRL.Threads
+?
 
 Private
 
@@ -34,11 +38,22 @@ Global autoPoll:Int=True
 Global inputSource:Object
 Global suspended:Int,terminate:Int
 
-Global keyStates:Int[256],keyHits:Int[256]
-Global charGet:Int,charPut:Int,charQueue:Int[256]
+Public
+Include "context.bmx"
+Private
 
-Global mouseStates:Int[5],mouseHits:Int[5]
-Global mouseLocation:Int[3],lastMouseLocation:Int[3]
+Function PollInput:TPolledInputContext()
+	Local activeInput:TPolledInputContext=GetPolledInputContext()
+	If activeInput Then Return activeInput
+	If autoPoll Then PollSystem
+	Return systemInput
+End Function
+
+Function ResetSystemInput(resetStates:Int=True)
+	PollSystem
+	systemInput.FlushKeys(resetStates)
+	systemInput.FlushMouse()
+End Function
 
 Function Hook:Object( id:Int,data:Object,context:Object )
 
@@ -48,39 +63,21 @@ Function Hook:Object( id:Int,data:Object,context:Object )
 	If inputSource And inputSource<>ev.source Return data
 	
 	Select ev.id
-	Case EVENT_KEYDOWN, EVENT_KEYREPEAT
-		If Not keyStates[ev.data]
-			keyStates[ev.data]=1
-			If ev.id <> EVENT_KEYREPEAT
-				keyHits[ev.data]:+1
-			End If
-		EndIf
-	Case EVENT_KEYUP
-		keyStates[ev.data]=0
+	Case EVENT_KEYDOWN, EVENT_KEYREPEAT, EVENT_KEYUP
+		systemInput.SetKey(ev.data,ev.id<>EVENT_KEYUP,ev.id=EVENT_KEYREPEAT)
 	Case EVENT_KEYCHAR
-		If charPut-charGet<256
-			charQueue[charPut & 255]=ev.data
-			charPut:+1
-		EndIf
-	Case EVENT_MOUSEDOWN
-		If Not mouseStates[ev.data-1]
-			mouseStates[ev.data-1]=1
-			mouseHits[ev.data-1]:+1
-		EndIf
-	Case EVENT_MOUSEUP
-		mouseStates[ev.data-1]=0
+		systemInput.AddChar(ev.data)
+	Case EVENT_MOUSEDOWN, EVENT_MOUSEUP
+		systemInput.SetButton(ev.data,ev.id=EVENT_MOUSEDOWN)
 	Case EVENT_MOUSEMOVE
-		mouseLocation[0]=ev.x
-		mouseLocation[1]=ev.y
+		systemInput.SetPointer(ev.x,ev.y)
 	Case EVENT_MOUSEWHEEL
-		mouseLocation[2]:+ev.data
+		systemInput.AddWheel(ev.data)
 	Case EVENT_APPSUSPEND
-		FlushKeys
-		FlushMouse
+		ResetSystemInput()
 		suspended=True
 	Case EVENT_APPRESUME
-		FlushKeys(False)
-		FlushMouse
+		ResetSystemInput(False)
 		suspended=False
 	Case EVENT_APPTERMINATE
 		terminate=True
@@ -99,8 +96,7 @@ End Rem
 Function EnablePolledInput( source:Object=Null )
 	If enabled Return
 	inputSource=source
-	FlushKeys
-	FlushMouse
+	ResetSystemInput()
 	AddHook EmitEventHook,Hook,Null,0
 	enabled=True
 End Function
@@ -111,8 +107,7 @@ End Rem
 Function DisablePolledInput()
 	If Not enabled Return
 	RemoveHook EmitEventHook,Hook
-	FlushKeys
-	FlushMouse
+	ResetSystemInput()
 	inputSource=Null
 	enabled=False
 End Function
@@ -122,7 +117,7 @@ bbdoc: Get app suspended state
 returns: True if application is currently suspended.
 End Rem
 Function AppSuspended:Int()
-	If autoPoll PollSystem
+	If Not GetPolledInputContext() And autoPoll Then PollSystem
 	Return suspended
 End Function
 
@@ -131,7 +126,7 @@ bbdoc: Return app terminate state
 returns: True if user has requested to terminate application
 End Rem
 Function AppTerminate:Int()
-	If autoPoll PollSystem
+	If Not GetPolledInputContext() And autoPoll Then PollSystem
 	Local n:Int=terminate
 	terminate=False
 	Return n
@@ -147,10 +142,7 @@ call to #KeyHit with the same @key.
 See the #{key codes} module for a list of valid key codes.
 End Rem
 Function KeyHit:Int( key:Int )
-	If autoPoll PollSystem
-	Local n:Int=keyHits[key]
-	keyHits[key]=0
-	Return n
+	Return PollInput().KeyHit(key)
 End Function
 
 Rem
@@ -160,8 +152,7 @@ about:
 See the #{key codes} module for a list of valid keycodes.
 End Rem
 Function KeyDown:Int( key:Int )
-	If autoPoll PollSystem
-	Return keyStates[key]
+	Return PollInput().KeyDown(key)
 End Function
 
 Rem
@@ -176,11 +167,7 @@ keystrokes into an internal 'character queue'.
 If the character queue is empty, 0 is returned.
 End Rem
 Function GetChar:Int()
-	If autoPoll PollSystem
-	If charGet=charPut Return 0
-	Local n:Int=charQueue[charGet & 255]
-	charGet:+1
-	Return n
+	Return PollInput().ReadChar()
 End Function
 
 Rem
@@ -190,18 +177,12 @@ about:
 used by #GetChar.
 End Rem
 Function FlushKeys(resetStates:Int = True)
-	PollSystem
-	charGet=0
-	charPut=0
-	If resetStates Then
-		For Local i:Int=0 Until keyStates.Length
-			keyStates[i]=0
-			keyHits[i]=0
-		Next
+	Local activeInput:TPolledInputContext=GetPolledInputContext()
+	If activeInput Then
+		activeInput.FlushKeys(resetStates)
 	Else
-		For Local i:Int=0 Until keyHits.Length
-			keyHits[i]=0
-		Next
+		PollSystem
+		systemInput.FlushKeys(resetStates)
 	End If
 End Function
 
@@ -212,8 +193,7 @@ about:
 The returned value is relative to the left of the screen.
 end rem
 Function MouseX:Int()
-	If autoPoll PollSystem
-	Return mouseLocation[0]
+	Return PollInput().Axis(0)
 End Function
 
 Rem
@@ -223,8 +203,7 @@ about:
 The returned value is relative to the top of the screen.
 end rem
 Function MouseY:Int()
-	If autoPoll PollSystem
-	Return mouseLocation[1]
+	Return PollInput().Axis(1)
 End Function
 
 Rem
@@ -235,8 +214,7 @@ The mouse wheel value increments when the mouse wheel is rolled 'away' from the 
 decrements when the mouse wheel is rolled 'towards' the user.
 end rem
 Function MouseZ:Int()
-	If autoPoll PollSystem
-	Return mouseLocation[2]
+	Return PollInput().Axis(2)
 End Function
 
 Rem
@@ -244,10 +222,7 @@ bbdoc: Get mouse x speed
 returns: Mouse x speed
 End Rem
 Function MouseXSpeed:Int()
-	If autoPoll PollSystem
-	Local d:Int=mouseLocation[0]-lastMouseLocation[0]
-	lastMouseLocation[0]=mouseLocation[0]
-	Return d
+	Return PollInput().Speed(0)
 EndFunction
 
 Rem
@@ -255,10 +230,7 @@ bbdoc: Get mouse y speed
 returns: Mouse y speed
 End Rem
 Function MouseYSpeed:Int()
-	If autoPoll PollSystem
-	Local d:Int=mouseLocation[1]-lastMouseLocation[1]
-	lastMouseLocation[1]=mouseLocation[1]
-	Return d
+	Return PollInput().Speed(1)
 EndFunction
 
 Rem
@@ -266,10 +238,7 @@ bbdoc: Get mouse z speed
 returns: Mouse z speed
 End Rem
 Function MouseZSpeed:Int()
-	If autoPoll PollSystem
-	Local d:Int=mouseLocation[2]-lastMouseLocation[2]
-	lastMouseLocation[2]=mouseLocation[2]
-	Return d
+	Return PollInput().Speed(2)
 EndFunction
 
 Rem
@@ -278,13 +247,13 @@ about:
 #FlushMouse resets the state of all mouse buttons to 'off'.
 End Rem
 Function FlushMouse()
-	PollSystem
-	For Local i:Int=0 Until mouseStates.Length
-		mouseStates[i]=0
-		mouseHits[i]=0
-	Next
-	mouseLocation[2]=0
-	lastMouseLocation[2]=0
+	Local activeInput:TPolledInputContext=GetPolledInputContext()
+	If activeInput Then
+		activeInput.FlushMouse()
+	Else
+		PollSystem
+		systemInput.FlushMouse()
+	End If
 End Function
 
 Rem
@@ -298,10 +267,7 @@ last call to #MouseHit with the same @button.
 middle mouse button. Two further buttons, 4 and 5, are also available for mice that support them.
 End Rem
 Function MouseHit:Int( button:Int )
-	If autoPoll PollSystem
-	Local n:Int=mouseHits[button-1]
-	mouseHits[button-1]=0
-	Return n
+	Return PollInput().MouseHit(button)
 End Function
 
 Rem
@@ -312,8 +278,7 @@ about:
 middle mouse button. Two further buttons, 4 and 5, are also available for mice that support them.
 End Rem
 Function MouseDown:Int( button:Int )
-	If autoPoll PollSystem
-	Return mouseStates[button-1]
+	Return PollInput().MouseDown(button)
 End Function
 
 Rem
@@ -326,10 +291,11 @@ key is then returned to the application.
 See the #{key codes} module for a list of valid keycodes.
 End Rem
 Function WaitKey:Int()
+	If GetPolledInputContext() Then Throw "WaitKey cannot block a host input callback"
 	FlushKeys
 	Repeat
 		WaitSystem
-		For Local n:Int = 1 To keyStates.Length - 1
+		For Local n:Int = 1 To 255
 			If KeyHit(n) Return n
 		Next
 	Forever
@@ -343,6 +309,7 @@ about:
 character is then returned to the application.
 End Rem
 Function WaitChar:Int()
+	If GetPolledInputContext() Then Throw "WaitChar cannot block a host input callback"
 	FlushKeys
 	Repeat
 		WaitSystem
@@ -361,10 +328,11 @@ about:
 clicked or 3 if the middle mouse button was clicked. Further buttons (>3) are also checked for mice that support them. 
 End Rem
 Function WaitMouse:Int()
+	If GetPolledInputContext() Then Throw "WaitMouse cannot block a host input callback"
 	FlushMouse
 	Repeat
 		WaitSystem
-		For Local n:Int=1 To mouseHits.Length
+		For Local n:Int=1 To 5
 			If MouseHit(n) Return n
 		Next
 	Forever
