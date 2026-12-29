@@ -1589,13 +1589,19 @@ BBArray *bbStringSplit( BBString *str,BBString *sep ){
 	return bits;
 }
 
+static BBString *stringJoinNew( uint64_t length ){
+	if( length>INT_MAX ) bbExThrowCString( "Join output is too large" );
+	return bbStringNew( (int)length );
+}
+
 BBString *bbStringJoin( BBString *sep,BBArray *bits ){
-	int i,sz=0;
+	int i;
+	uint64_t sz=0;
 	int n_bits=bits->scales[0];
 	BBString **p,*str;
 	BBChar *t;
 	
-	if( bits==&bbEmptyArray ){
+	if( bits==&bbEmptyArray || n_bits<=0 ){
 		return &bbEmptyString;
 	}
 	
@@ -1605,8 +1611,8 @@ BBString *bbStringJoin( BBString *sep,BBArray *bits ){
 		sz+=bit->length;
 	}
 
-	sz+=(n_bits-1)*sep->length;
-	str=bbStringNew( sz );
+	sz+=(uint64_t)(n_bits-1)*sep->length;
+	str=stringJoinNew( sz );
 	t=str->buf;
 	
 	p=(BBString**)BBARRAYDATA( bits,1 );
@@ -2074,7 +2080,7 @@ BBUINT bbStringHashCase( BBString *str, int caseSensitive ) {
 
 #define BB_DEFINE_JOIN_SIGNED(NAME, ELEM_T, MAG_U_T, DEC_LEN_FN, WRITE_BACK_FN) \
 BBString *NAME( BBString *sep, BBArray *bits ){ \
-	int i, sz = 0; \
+	int i; uint64_t sz = 0; \
 	int n_bits = bits->scales[0]; \
 	ELEM_T *p; \
 	BBString *str; \
@@ -2092,8 +2098,8 @@ BBString *NAME( BBString *sep, BBArray *bits ){ \
 			sz += DEC_LEN_FN( mag ); \
 		} \
 	} \
-	sz += (n_bits-1) * sep->length; \
-	str = bbStringNew( sz ); \
+	sz += (uint64_t)(n_bits-1) * sep->length; \
+	str = stringJoinNew( sz ); \
 	t = str->buf; \
 	p = (ELEM_T*)BBARRAYDATA( bits, 1 ); \
 	for( i=0; i<n_bits; ++i ){ \
@@ -2124,7 +2130,7 @@ BBString *bbStringJoinLongInts( BBString *sep, BBArray *bits ){
 
 #define BB_DEFINE_JOIN_UNSIGNED(NAME, ELEM_T, MAG_U_T, DEC_LEN_FN, WRITE_BACK_FN) \
 BBString *NAME( BBString *sep, BBArray *bits ){ \
-	int i, sz = 0; \
+	int i; uint64_t sz = 0; \
 	int n_bits = bits->scales[0]; \
 	ELEM_T *p; \
 	BBString *str; \
@@ -2135,8 +2141,8 @@ BBString *NAME( BBString *sep, BBArray *bits ){ \
 		MAG_U_T v = (MAG_U_T)p[i]; \
 		sz += DEC_LEN_FN( v ); \
 	} \
-	sz += (n_bits-1) * sep->length; \
-	str = bbStringNew( sz ); \
+	sz += (uint64_t)(n_bits-1) * sep->length; \
+	str = stringJoinNew( sz ); \
 	t = str->buf; \
 	p = (ELEM_T*)BBARRAYDATA( bits, 1 ); \
 	for( i=0; i<n_bits; ++i ){ \
@@ -2172,7 +2178,8 @@ BBString *bbStringJoinULongInts( BBString *sep, BBArray *bits ){
 }
 
 BBString *bbStringJoinFloats( BBString *sep, BBArray *bits, int fixed ){
-	int i, sz = 0;
+	int i;
+	uint64_t sz = 0;
 	int n_bits = bits->scales[0];
 	BBFLOAT *p;
 	BBString *str;
@@ -2192,9 +2199,9 @@ BBString *bbStringJoinFloats( BBString *sep, BBArray *bits, int fixed ){
 		}
 		sz += len;
 	}
-	sz += (n_bits-1) * sep->length;
+	sz += (uint64_t)(n_bits-1) * sep->length;
 
-	str = bbStringNew( sz );
+	str = stringJoinNew( sz );
 	t = str->buf;
 
 	/* write */
@@ -2220,7 +2227,8 @@ BBString *bbStringJoinFloats( BBString *sep, BBArray *bits, int fixed ){
 }
 
 BBString *bbStringJoinDoubles( BBString *sep, BBArray *bits, int fixed ){
-	int i, sz = 0;
+	int i;
+	uint64_t sz = 0;
 	int n_bits = bits->scales[0];
 	BBDOUBLE *p;
 	BBString *str;
@@ -2240,9 +2248,9 @@ BBString *bbStringJoinDoubles( BBString *sep, BBArray *bits, int fixed ){
 		}
 		sz += len;
 	}
-	sz += (n_bits-1) * sep->length;
+	sz += (uint64_t)(n_bits-1) * sep->length;
 
-	str = bbStringNew( sz );
+	str = stringJoinNew( sz );
 	t = str->buf;
 
 	/* write */
