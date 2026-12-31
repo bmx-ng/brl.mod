@@ -1,6 +1,7 @@
 
 #include "blitz.h"
 
+#include <limits.h>
 #include <stdarg.h>
 
 static void bbArrayFree( BBObject *o );
@@ -95,36 +96,49 @@ static int arrayCellSize(const char * type, unsigned short data_size, int * flag
 	return size;
 }
 
-BBArray *bbAllocateArray( const char *type,int dims,int *lens, unsigned short data_size ){
-	int k,*len;
-	unsigned int size=4;
-	int length=1;
-	int flags=BBGC_ATOMIC;
-	BBArray *arr;
-	
-	len=lens;
-	for( k=0;k<dims;++k ){
-		int n=*len++;
-		if( n<=0 ) return &bbEmptyArray;
-		length*=n;
-	}
-	
-	size = arrayCellSize(type, data_size, &flags);
-	int base_size = size;
-	size*=length;
+static inline BBArray *allocateArrayData( const char *type,int dims,int length,unsigned short data_size ){
+	if( length<=0 ) return &bbEmptyArray;
 
-	arr=(BBArray*)bbGCAllocObject( BBARRAYSIZE(size,dims),(BBClass*)&bbArrayClass,flags );
+	int flags=BBGC_ATOMIC;
+	size_t data_start=BBARRAYSIZE(0,dims);
+	int base_size=arrayCellSize(type, data_size, &flags);
+	BBUInt64 size=(BBUInt64)length*base_size;
+	if( size>UINT_MAX-data_start ) bbExThrowCString( "Array size is too large" );
+
+	BBArray *arr=(BBArray*)bbGCAllocObject( (unsigned int)(data_start+size),(BBClass*)&bbArrayClass,flags );
 
 	arr->type=type;
 	arr->dims=dims;
-	arr->size=size;
-	arr->data_size = base_size;
-	arr->data_start = (offsetof(BBArray, scales) + dims * sizeof(int)+0x0f) & ~0x0f; // 16-byte aligned
-	
-	len=lens;
-	for( k=0;k<dims;++k ) arr->scales[k]=*len++;
-	for( k=dims-2;k>=0;--k ) arr->scales[k]*=arr->scales[k+1];
-		
+	arr->size=(unsigned int)size;
+	arr->data_size=base_size;
+	arr->data_start=data_start;
+	arr->scales[0]=length;
+	return arr;
+}
+
+BBArray *bbAllocateArray( const char *type,int dims,int *lens, unsigned short data_size ){
+	int k;
+
+	if( dims<=0 ) return &bbEmptyArray;
+	if( (size_t)dims>(USHRT_MAX-15-offsetof(BBArray,scales))/sizeof(int) ){
+		bbExThrowCString( "Array dimensions are too large" );
+	}
+	if( lens[0]<=0 ) return &bbEmptyArray;
+	BBUInt64 length=lens[0];
+	for( k=1;k<dims;++k ){
+		int n=lens[k];
+		if( n<=0 ) return &bbEmptyArray;
+		/* A later empty dimension still makes the whole array empty. */
+		if( length<=INT_MAX ) length*=n;
+	}
+	if( length>INT_MAX ) bbExThrowCString( "Array length is too large" );
+
+	BBArray *arr=allocateArrayData( type,dims,(int)length,data_size );
+	int scale=1;
+	for( k=dims-1;k>0;--k ){
+		scale*=lens[k];
+		arr->scales[k]=scale;
+	}
 	return arr;
 }
 
@@ -175,6 +189,7 @@ static void initializeArray( BBArray *arr, BBArrayStructInit structInit, BBEnum 
 BBArray *bbArrayNew( const char *type,int dims,... ){
 
 	int lens[256];
+	if( dims<0 || dims>(int)(sizeof(lens)/sizeof(lens[0])) ) bbExThrowCString( "Invalid array dimensions" );
 
 	va_list lengths;
 	
@@ -196,6 +211,7 @@ BBArray *bbArrayNew( const char *type,int dims,... ){
 BBArray *bbArrayNewStruct( const char *type, unsigned short data_size, BBArrayStructInit init, int dims, ... ){
 
 	int lens[256];
+	if( dims<0 || dims>(int)(sizeof(lens)/sizeof(lens[0])) ) bbExThrowCString( "Invalid array dimensions" );
 
 	va_list lengths;
 	
@@ -216,6 +232,7 @@ BBArray *bbArrayNewStruct( const char *type, unsigned short data_size, BBArraySt
 
 BBArray *bbArrayNewEnum( const char *type, BBEnum * bbEnum, int dims, ... ){
 	int lens[256];
+	if( dims<0 || dims>(int)(sizeof(lens)/sizeof(lens[0])) ) bbExThrowCString( "Invalid array dimensions" );
 
 	va_list lengths;
 	
@@ -246,7 +263,8 @@ BBArray *bbArrayNewEx( const char *type,int dims,int *lens ){
 
 BBArray *bbArrayNew1D( const char *type,int length ){
 
-	BBArray *arr=bbAllocateArray( type,1,&length, 0 );
+	if( length<=0 ) return &bbEmptyArray;
+	BBArray *arr=allocateArrayData( type,1,length,0 );
 	
 	initializeArray( arr, 0, 0 );
 	
@@ -254,12 +272,12 @@ BBArray *bbArrayNew1D( const char *type,int length ){
 }
 
 BBArray *bbArrayNew1DNoInit( const char *type,int length ){
-	return bbAllocateArray( type,1,&length, 0 );
+	return allocateArrayData( type,1,length,0 );
 }
 
 BBArray *bbArrayNew1DStruct( const char *type,int length, unsigned short data_size, BBArrayStructInit init ){
 
-	BBArray *arr=bbAllocateArray( type,1,&length, data_size );
+	BBArray *arr=allocateArrayData( type,1,length,data_size );
 	
 	initializeArray( arr, init, 0 );
 	
@@ -268,7 +286,7 @@ BBArray *bbArrayNew1DStruct( const char *type,int length, unsigned short data_si
 
 BBArray *bbArrayNew1DEnum( const char *type,int length, BBEnum * bbEnum ){
 
-	BBArray *arr=bbAllocateArray( bbEnum->type,1,&length, 0 );
+	BBArray *arr=allocateArrayData( bbEnum->type,1,length,0 );
 	arr->type=bbEnum->atype;
 	
 	initializeArray( arr, 0, bbEnum );
@@ -377,6 +395,7 @@ BBArray *bbArrayConcat( const char *type,BBArray *x,BBArray *y ){
 
 	BBArray *arr;
 	char *data;
+	if( x->scales[0]>INT_MAX-y->scales[0] ) bbExThrowCString( "Array length is too large" );
 	int length=x->scales[0]+y->scales[0];
 	
 	if( length<=0 ) return &bbEmptyArray;
