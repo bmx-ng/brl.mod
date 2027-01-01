@@ -95,11 +95,61 @@ Function CreateBankStream:TBankStream( bank:TBank )
 	Return TBankStream.Create( bank )
 End Function
 
+Private
+
+' Only override denied operations so permitted transfers use TBankStream directly.
+Type TReadOnlyBankStream Extends TBankStream
+	Method Write:Long(buf:Byte Ptr,count:Long) Override
+		Return 0
+	End Method
+End Type
+
+Type TWriteOnlyBankStream Extends TBankStream
+	Method Read:Long(buf:Byte Ptr,count:Long) Override
+		Return 0
+	End Method
+End Type
+
+Type TNoAccessBankStream Extends TReadOnlyBankStream
+	Method Read:Long(buf:Byte Ptr,count:Long) Override
+		Return 0
+	End Method
+End Type
+
+Type TAppendBankStream Extends TBankStream
+	Method Write:Long(buf:Byte Ptr,count:Long) Override
+		If count<=0 Return 0
+		_pos=Long(_bank.Size())
+		Return Super.Write(buf,count)
+	End Method
+End Type
+
+Type TAppendOnlyBankStream Extends TAppendBankStream
+	Method Read:Long(buf:Byte Ptr,count:Long) Override
+		Return 0
+	End Method
+End Type
+
+Public
+
 Type TBankStreamFactory Extends TStreamFactory
 
 	Method CreateStream:TBankStream( url:Object,proto:String,path:String,readable:Int,writeMode:Int ) Override
 		Local bank:TBank=TBank(url)
-		If bank Return CreateBankStream( bank )
+		If Not bank Return Null
+
+		Local stream:TBankStream
+		If writeMode=WRITE_MODE_APPEND Then
+			If readable stream=New TAppendBankStream Else stream=New TAppendOnlyBankStream
+			stream._pos=Long(bank.Size())
+		Else If writeMode Then
+			If readable Return CreateBankStream(bank)
+			stream=New TWriteOnlyBankStream
+		Else
+			If readable stream=New TReadOnlyBankStream Else stream=New TNoAccessBankStream
+		End If
+		stream._bank=bank
+		Return stream
 	End Method
 	
 End Type
